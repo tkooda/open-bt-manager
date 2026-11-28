@@ -37,7 +37,7 @@ class AndroidBluetoothRepository(
     private val adapter: BluetoothAdapter? = manager?.adapter
     private val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    // RECEIVER_NOT_EXPORTED is ignored before API 33; all actions here are system broadcasts.
+    // Exported: these protected broadcasts are sent by the Bluetooth app (uid 1002), which a non-exported receiver would never hear.
     @SuppressLint("InlinedApi")
     override val events: SharedFlow<BtEvent> = callbackFlow {
         val receiver = object : BroadcastReceiver() {
@@ -46,7 +46,7 @@ class AndroidBluetoothRepository(
             }
         }
         val filter = IntentFilter().apply { ACTIONS.forEach(::addAction) }
-        this@AndroidBluetoothRepository.context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        this@AndroidBluetoothRepository.context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
         awaitClose { this@AndroidBluetoothRepository.context.unregisterReceiver(receiver) }
     }.shareIn(scope, SharingStarted.Eagerly)
 
