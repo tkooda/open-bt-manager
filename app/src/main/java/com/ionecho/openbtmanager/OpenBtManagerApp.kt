@@ -10,5 +10,9 @@ class OpenBtManagerApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         container.btEventCollector.start(container.appScope)
+        container.notifier.ensureChannels()
+        container.reconnect.start()
+        container.inputWatcher.start()
+        container.coordinator.start()
     }
 }

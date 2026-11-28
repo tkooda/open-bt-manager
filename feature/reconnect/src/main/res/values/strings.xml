@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_status">Status</string>
+    <string name="channel_status_description">Shows while managed devices are watched.</string>
+    <string name="channel_connect">Tap to connect</string>
+    <string name="channel_connect_description">A managed device is nearby and needs a tap to connect.</string>
+    <string name="channel_failure">Reconnect failures</string>
+    <string name="channel_failure_description">A managed device could not be reconnected.</string>
+    <plurals name="status_watching">
+        <item quantity="one">Watching %1$d device</item>
+        <item quantity="other">Watching %1$d devices</item>
+    </plurals>
+    <string name="action_reconnect_all">Reconnect all</string>
+    <string name="nearby_title">%1$s is nearby. Tap to connect</string>
+    <string name="nearby_text">Opens Bluetooth settings.</string>
+    <string name="failure_title">Could not reconnect %1$s</string>
+    <string name="failure_text">Tap to see the device log.</string>
+</resources>

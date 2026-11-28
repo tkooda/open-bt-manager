@@ -4,11 +4,13 @@ import com.ionecho.openbtmanager.core.data.ManagedDevice
 import com.ionecho.openbtmanager.core.data.ReconnectMode
 import com.ionecho.openbtmanager.core.data.Transport
 
-data class Choice(val strategy: ReconnectStrategy, val reason: String)
+/** [strategy] is null when nothing should be done for this trigger. */
+data class Choice(val strategy: ReconnectStrategy?, val reason: String)
 
 /**
  * Picks the strategy for one reconnect run. Tier 0: LE and dual devices use [gatt] in Auto
- * mode or on a user connect; everything else uses [notify]. A privileged strategy goes in
+ * mode or on a user connect; everything else uses [notify], which only acts on presence and
+ * user connect (other triggers do not mean the device is nearby). A privileged strategy goes in
  * [choose] ahead of the Tier 0 branches and in [all].
  */
 class StrategyChooser(
@@ -24,10 +26,12 @@ class StrategyChooser(
                 Choice(gatt, "${device.transport} device, user connect: GATT autoConnect over LE")
             le && device.reconnectMode == ReconnectMode.AUTO ->
                 Choice(gatt, "${device.transport} device in AUTO mode: GATT autoConnect over LE (Tier 0)")
-            le ->
-                Choice(notify, "${device.transport} device in ${device.reconnectMode} mode: tap-to-connect notification")
             trigger == Trigger.USER_CONNECT && interactive ->
                 Choice(notify, "classic device, user connect at Tier 0: open system Bluetooth settings")
+            trigger != Trigger.PRESENCE_APPEARED && trigger != Trigger.USER_CONNECT ->
+                Choice(null, "${device.transport} device in ${device.reconnectMode} mode at Tier 0: waiting for presence")
+            le ->
+                Choice(notify, "${device.transport} device in ${device.reconnectMode} mode: tap-to-connect notification")
             device.reconnectMode == ReconnectMode.AUTO ->
                 Choice(notify, "classic AUTO needs Shizuku; Tier 0 falls back to a tap-to-connect notification")
             else ->

@@ -191,6 +191,11 @@ class ReconnectEngine(
             return
         }
         val choice = chooser.choose(device, trigger, interactive)
+        val strategy = choice.strategy
+        if (strategy == null) {
+            log("skip", "$trigger: ${choice.reason}", address)
+            return
+        }
         synchronized(jobs) {
             val running = jobs[address]
             if (running != null && running.isActive) {
@@ -201,8 +206,8 @@ class ReconnectEngine(
                 running.cancel()
             }
             lastTrigger[address] = trigger to clock()
-            log("trigger", "$trigger -> ${choice.strategy.name} (${choice.reason})", address)
-            jobs[address] = scope.launch { run(device, trigger, choice.strategy, interactive) }
+            log("trigger", "$trigger -> ${strategy.name} (${choice.reason})", address)
+            jobs[address] = scope.launch { run(device, trigger, strategy, interactive) }
         }
     }
 

@@ -4,19 +4,53 @@ import android.content.Context
 import com.ionecho.openbtmanager.core.bluetooth.AndroidBluetoothRepository
 import com.ionecho.openbtmanager.core.bluetooth.BluetoothRepository
 import com.ionecho.openbtmanager.core.data.AppDatabase
+import com.ionecho.openbtmanager.core.data.GlobalSettings
 import com.ionecho.openbtmanager.core.data.SettingsRepository
 import com.ionecho.openbtmanager.feature.diagnostics.BtEventCollector
 import com.ionecho.openbtmanager.feature.diagnostics.EventLogger
+import com.ionecho.openbtmanager.feature.reconnect.GattStrategy
+import com.ionecho.openbtmanager.feature.reconnect.InputDeviceWatcher
+import com.ionecho.openbtmanager.feature.reconnect.NotifyStrategy
+import com.ionecho.openbtmanager.feature.reconnect.ReconnectEngine
+import com.ionecho.openbtmanager.feature.reconnect.ReconnectNotifier
+import com.ionecho.openbtmanager.feature.reconnect.StrategyChooser
+import com.ionecho.openbtmanager.reconnect.ReconnectCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 
 /** Process-wide dependencies. */
 class AppContainer(context: Context) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val database: AppDatabase = AppDatabase.build(context)
     val settings = SettingsRepository(context)
+    val settingsState = settings.settings.stateIn(appScope, SharingStarted.Eagerly, GlobalSettings())
     val bluetooth: BluetoothRepository = AndroidBluetoothRepository(context, appScope)
     val eventLogger = EventLogger(database.eventDao(), appScope)
     val btEventCollector = BtEventCollector(bluetooth, eventLogger)
+
+    /** Log line in the reconnect category: type, detail, address. */
+    val reconnectLog: (String, String, String?) -> Unit = { type, detail, address ->
+        eventLogger.log(RECONNECT_CATEGORY, type, detail, address)
+    }
+    val notifier = ReconnectNotifier(context, { settingsState.value.notificationsEnabled }, reconnectLog)
+    val reconnect = ReconnectEngine(
+        bluetooth = bluetooth,
+        devices = database.managedDeviceDao(),
+        chooser = StrategyChooser(
+            gatt = GattStrategy(context, reconnectLog),
+            notify = NotifyStrategy(context, notifier, reconnectLog),
+        ),
+        scope = appScope,
+        log = reconnectLog,
+        onGiveUp = { notifier.failure(it) },
+    )
+    val inputWatcher = InputDeviceWatcher(context, database.managedDeviceDao(), bluetooth, reconnect, appScope, reconnectLog)
+    val coordinator = ReconnectCoordinator(context, this)
+
+    companion object {
+        const val RECONNECT_CATEGORY = "reconnect"
+    }
 }

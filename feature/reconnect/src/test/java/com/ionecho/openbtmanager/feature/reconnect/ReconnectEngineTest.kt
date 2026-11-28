@@ -183,6 +183,10 @@ class ReconnectEngineTest {
         val h = Harness(this)
         h.notify.outcome = Outcome.HANDED_TO_USER
         h.dao.upsert(device(transport = Transport.CLASSIC, mode = ReconnectMode.NOTIFY))
+        h.engine.trigger(Trigger.ACL_DISCONNECTED, ADDR)
+        h.engine.triggerAll(Trigger.BOOT)
+        settle()
+        assertTrue(h.notify.attempts.isEmpty())
         h.engine.trigger(Trigger.PRESENCE_APPEARED, ADDR)
         settle()
         assertEquals(1, h.notify.attempts.size)

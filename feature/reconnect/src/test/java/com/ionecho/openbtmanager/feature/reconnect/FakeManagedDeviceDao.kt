@@ -23,6 +23,9 @@ class FakeManagedDeviceDao : ManagedDeviceDao {
     override suspend fun setManualDisconnectAt(address: String, at: Long?) =
         change(address) { it.copy(manualDisconnectAt = at) }
 
+    override suspend fun setInputDevice(address: String, name: String, vendorId: Int, productId: Int) =
+        change(address) { it.copy(inputDeviceName = name, vendorId = vendorId, productId = productId) }
+
     private fun change(address: String, f: (ManagedDevice) -> ManagedDevice) =
         rows.update { m -> m[address]?.let { m + (address to f(it)) } ?: m }
 }
