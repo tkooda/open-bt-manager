@@ -23,6 +23,7 @@ android {
 dependencies {
     api(project(":core:data"))
     api(project(":core:bluetooth"))
+    api(project(":privileged"))
 
     testImplementation(testFixtures(project(":core:bluetooth")))
     testImplementation(libs.junit)

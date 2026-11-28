@@ -35,6 +35,9 @@ interface ReconnectStrategy {
     /** Starts attempt number [attempt] for [device]. [interactive] is true when the user is in the app. */
     suspend fun attempt(device: ManagedDevice, attempt: Int, interactive: Boolean): Outcome
 
+    /** Forces the link to [address] down. True when this strategy issued a real disconnect. */
+    suspend fun disconnect(address: String): Boolean = false
+
     /** Drops anything held for [address] (unmanage, mode Off, user disconnect). */
     fun release(address: String) {}
 
@@ -110,8 +113,12 @@ class ReconnectEngine(
             devices.setManualDisconnectAt(address, clock())
             cancel(address)
             log("manual_disconnect", "holding reconnects for ${HOLD_MS / 60_000} min", address)
+            var forced = false
+            for (strategy in chooser.all) {
+                if (strategy.disconnect(address)) forced = true
+            }
             chooser.all.forEach { it.release(address) }
-            if (transport != Transport.LE) {
+            if (transport != Transport.LE && !forced) {
                 log(
                     "manual_disconnect",
                     "Tier 0 cannot force-disconnect classic profiles; the link stays up until the device or system drops it",

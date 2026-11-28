@@ -10,18 +10,24 @@ data class Choice(val strategy: ReconnectStrategy?, val reason: String)
 /**
  * Picks the strategy for one reconnect run. Tier 0: LE and dual devices use [gatt] in Auto
  * mode or on a user connect; everything else uses [notify], which only acts on presence and
- * user connect (other triggers do not mean the device is nearby). A privileged strategy goes in
- * [choose] ahead of the Tier 0 branches and in [all].
+ * user connect (other triggers do not mean the device is nearby). Classic devices use
+ * [privileged] first, on a user connect or in Auto mode, when [canPrivileged] says a profile
+ * of the device can be connected.
  */
 class StrategyChooser(
     private val gatt: ReconnectStrategy,
     private val notify: ReconnectStrategy,
+    private val privileged: ReconnectStrategy? = null,
+    private val canPrivileged: (ManagedDevice) -> Boolean = { false },
 ) {
-    val all: List<ReconnectStrategy> get() = listOf(gatt, notify)
+    val all: List<ReconnectStrategy> get() = listOfNotNull(privileged, gatt, notify)
 
     fun choose(device: ManagedDevice, trigger: Trigger, interactive: Boolean): Choice {
         val le = device.transport != Transport.CLASSIC
+        val wanted = trigger == Trigger.USER_CONNECT || device.reconnectMode == ReconnectMode.AUTO
         return when {
+            privileged != null && !le && wanted && canPrivileged(device) ->
+                Choice(privileged, "classic device, ${if (trigger == Trigger.USER_CONNECT) "user connect" else "AUTO mode"}: privileged profile connect")
             le && trigger == Trigger.USER_CONNECT ->
                 Choice(gatt, "${device.transport} device, user connect: GATT autoConnect over LE")
             le && device.reconnectMode == ReconnectMode.AUTO ->

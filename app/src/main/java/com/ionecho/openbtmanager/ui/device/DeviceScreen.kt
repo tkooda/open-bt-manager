@@ -27,6 +27,7 @@ import com.ionecho.openbtmanager.AppContainer
 import com.ionecho.openbtmanager.R
 import com.ionecho.openbtmanager.core.data.ManagedDevice
 import com.ionecho.openbtmanager.core.data.Transport
+import com.ionecho.openbtmanager.feature.reconnect.capableProfiles
 import com.ionecho.openbtmanager.ui.label
 import com.ionecho.openbtmanager.ui.log.LogView
 
@@ -40,6 +41,7 @@ const val DEVICE_TAB_LOG = 2
 fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit, initialTab: Int = 0) {
     val bonded by container.bluetooth.bondedDevices.collectAsState()
     val connectedSet by container.bluetooth.connectedAddresses.collectAsState()
+    val caps by container.capabilities.capabilities.collectAsState()
     val managedFlow = remember(address) { container.database.managedDeviceDao().observe(address) }
     val managed by managedFlow.collectAsState(null)
     val info = bonded.firstOrNull { it.address == address }
@@ -84,7 +86,7 @@ fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit, i
             }
             when (tab) {
                 0 -> DeviceInfoTab(container, address, info, managed, connected)
-                1 -> DeviceSettingsTab(container, address, info, managed, autoReconnectAvailable = transport != Transport.CLASSIC)
+                1 -> DeviceSettingsTab(container, address, info, managed, autoReconnectAvailable = transport != Transport.CLASSIC || capableProfiles(info, caps).isNotEmpty())
                 else -> {
                     val events = remember(address) { container.database.eventDao().observeForDevice(address) }
                     LogView(container, events)

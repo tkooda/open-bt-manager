@@ -2,6 +2,7 @@ package com.ionecho.openbtmanager
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.service.quicksettings.TileService
 import com.ionecho.openbtmanager.core.bluetooth.AndroidBluetoothRepository
 import com.ionecho.openbtmanager.core.bluetooth.BluetoothRepository
@@ -17,11 +18,15 @@ import com.ionecho.openbtmanager.feature.reconnect.CompanionPresence
 import com.ionecho.openbtmanager.feature.reconnect.GattStrategy
 import com.ionecho.openbtmanager.feature.reconnect.InputDeviceWatcher
 import com.ionecho.openbtmanager.feature.reconnect.NotifyStrategy
+import com.ionecho.openbtmanager.feature.reconnect.PrivilegedProfileStrategy
 import com.ionecho.openbtmanager.feature.reconnect.ReconnectEngine
 import com.ionecho.openbtmanager.feature.reconnect.ReconnectNotifier
 import com.ionecho.openbtmanager.feature.reconnect.ScanFallback
 import com.ionecho.openbtmanager.feature.reconnect.StrategyChooser
 import com.ionecho.openbtmanager.feature.reconnect.Trigger
+import com.ionecho.openbtmanager.privileged.CapabilityRegistry
+import com.ionecho.openbtmanager.privileged.PrivilegedBackend
+import com.ionecho.openbtmanager.privileged.ShizukuBackend
 import com.ionecho.openbtmanager.reconnect.ReconnectCoordinator
 import com.ionecho.openbtmanager.reconnect.ScanResultReceiver
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +49,12 @@ class AppContainer(context: Context) {
     val reconnectLog: (String, String, String?) -> Unit = { type, detail, address ->
         eventLogger.log(RECONNECT_CATEGORY, type, detail, address)
     }
+    /** Log line in the privileged category, tagged with the current tier: type, detail. */
+    val privilegedLog: (String, String) -> Unit = { type, detail ->
+        eventLogger.log(PRIVILEGED_CATEGORY, type, detail, null, capabilities.capabilities.value.tier)
+    }
+    val privileged: PrivilegedBackend = ShizukuBackend(context, privilegedLog)
+    val capabilities = CapabilityRegistry(privileged, database.capabilityProbeDao(), Build.FINGERPRINT, appScope, privilegedLog)
     val batteryLog: (String, String, String?) -> Unit = { type, detail, address ->
         eventLogger.log(BatteryMonitor.CATEGORY, type, detail, address)
     }
@@ -59,6 +70,7 @@ class AppContainer(context: Context) {
         onSample = { TileService.requestListeningState(context, ComponentName(context, LowestBatteryTileService::class.java)) },
     )
     val gatt = GattStrategy(context, reconnectLog, battery::onGattValue)
+    val privilegedProfile = PrivilegedProfileStrategy(privileged, capabilities.capabilities, bluetooth, reconnectLog)
     val notifier = ReconnectNotifier(context, { settingsState.value.notificationsEnabled }, reconnectLog)
     val reconnect = ReconnectEngine(
         bluetooth = bluetooth,
@@ -66,6 +78,8 @@ class AppContainer(context: Context) {
         chooser = StrategyChooser(
             gatt = gatt,
             notify = NotifyStrategy(context, notifier, reconnectLog),
+            privileged = privilegedProfile,
+            canPrivileged = privilegedProfile::canConnect,
         ),
         scope = appScope,
         log = reconnectLog,
@@ -80,5 +94,6 @@ class AppContainer(context: Context) {
 
     companion object {
         const val RECONNECT_CATEGORY = "reconnect"
+        const val PRIVILEGED_CATEGORY = "privileged"
     }
 }

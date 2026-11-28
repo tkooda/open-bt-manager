@@ -12,6 +12,8 @@ class OpenBtManagerApp : Application() {
         container.btEventCollector.start(container.appScope)
         container.notifier.ensureChannels()
         container.batteryNotifier.ensureChannel()
+        container.privileged.start()
+        container.capabilities.start()
         container.battery.start()
         container.reconnect.start()
         container.inputWatcher.start()
