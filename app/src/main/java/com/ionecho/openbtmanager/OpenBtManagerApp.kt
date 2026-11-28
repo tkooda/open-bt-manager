@@ -1,0 +1,14 @@
+package com.ionecho.openbtmanager
+
+import android.app.Application
+
+class OpenBtManagerApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+        container.btEventCollector.start(container.appScope)
+    }
+}
