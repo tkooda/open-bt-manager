@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_nothing">Do nothing</string>
+    <string name="action_play_pause">Play / pause</string>
+    <string name="action_next">Next track</string>
+    <string name="action_previous">Previous track</string>
+    <string name="action_volume_up">Volume up</string>
+    <string name="action_volume_down">Volume down</string>
+    <string name="action_back">Back</string>
+    <string name="action_home">Home</string>
+    <string name="action_recents">Recent apps</string>
+    <string name="action_notifications">Notifications</string>
+    <string name="action_quick_settings">Quick settings</string>
+    <string name="action_screenshot">Screenshot</string>
+    <string name="action_lock_screen">Lock screen</string>
+    <string name="action_swipe_up">Swipe up</string>
+    <string name="action_swipe_down">Swipe down</string>
+    <string name="action_swipe_left">Swipe left</string>
+    <string name="action_swipe_right">Swipe right</string>
+    <string name="action_tap_center">Tap screen center</string>
+    <string name="action_launch_app">Launch app</string>
+    <string name="action_flashlight">Toggle flashlight</string>
+    <string name="action_send_key">Send key</string>
+</resources>

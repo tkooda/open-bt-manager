@@ -24,6 +24,7 @@ import com.ionecho.openbtmanager.feature.reconnect.ReconnectNotifier
 import com.ionecho.openbtmanager.feature.reconnect.ScanFallback
 import com.ionecho.openbtmanager.feature.reconnect.StrategyChooser
 import com.ionecho.openbtmanager.feature.reconnect.Trigger
+import com.ionecho.openbtmanager.feature.remap.Remapper
 import com.ionecho.openbtmanager.privileged.CapabilityRegistry
 import com.ionecho.openbtmanager.privileged.PrivilegedBackend
 import com.ionecho.openbtmanager.privileged.ShizukuBackend
@@ -101,8 +102,15 @@ class AppContainer(context: Context) {
     val inputWatcher = InputDeviceWatcher(context, database.managedDeviceDao(), bluetooth, reconnect, appScope, reconnectLog)
     val coordinator = ReconnectCoordinator(context, this)
 
+    /** Log line in the remap category: type, detail, address. */
+    val remapLog: (String, String, String?) -> Unit = { type, detail, address ->
+        eventLogger.log(REMAP_CATEGORY, type, detail, address, capabilities.capabilities.value.tier)
+    }
+    val remapper = Remapper(database.remapBindingDao().observeAll(), database.managedDeviceDao().observeAll(), appScope, remapLog)
+
     companion object {
         const val RECONNECT_CATEGORY = "reconnect"
         const val PRIVILEGED_CATEGORY = "privileged"
+        const val REMAP_CATEGORY = "remap"
     }
 }

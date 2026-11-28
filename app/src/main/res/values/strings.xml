@@ -75,6 +75,10 @@
     <string name="keep_alive_note">Keeps the link from going idle. Uses more battery on both devices.</string>
     <string name="battery_alert">Battery alert at %1$d%%</string>
 
+    <string name="remap_service_label">Open Bluetooth Manager buttons</string>
+    <string name="remap_service_summary">Changes what the buttons on your managed Bluetooth devices do.</string>
+    <string name="remap_service_description">Open Bluetooth Manager uses this service to change what the buttons on your managed Bluetooth devices do. It sees key presses, but acts only on keys from the devices you set up under Buttons in the app. All other keys pass on unchanged. It notes which app is in front, so that a button can do something different in one app. When you pick such an action, it can press Back, Home or Recent apps, open the notifications, take a screenshot, lock the screen, or swipe and tap the screen for you. It does not read what is on the screen and it sends nothing off this phone. It is idle while no button is set up.</string>
+
     <string name="filter">Filter</string>
     <string name="clear_log">Clear view</string>
     <string name="save_log">Save log</string>
