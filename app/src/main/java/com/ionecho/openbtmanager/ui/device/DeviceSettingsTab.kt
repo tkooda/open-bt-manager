@@ -1,8 +1,12 @@
 package com.ionecho.openbtmanager.ui.device
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,6 +70,10 @@ fun DeviceSettingsTab(
         scope.launch { dao.upsert(change(current)) }
     }
 
+    val associationDialog = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        container.coordinator.onAssociationDialogResult(address, it.resultCode == Activity.RESULT_OK)
+    }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Button(
             onClick = {
@@ -80,6 +88,11 @@ fun DeviceSettingsTab(
                                 transport = transportOf(info?.type),
                             ),
                         )
+                    }
+                    if (!isManaged) {
+                        container.coordinator.associate(address) {
+                            associationDialog.launch(IntentSenderRequest.Builder(it).build())
+                        }
                     }
                 }
                 container.eventLogger.log(CATEGORY, if (isManaged) "unmanage" else "manage", "", address)

@@ -8,13 +8,17 @@ import com.ionecho.openbtmanager.core.data.GlobalSettings
 import com.ionecho.openbtmanager.core.data.SettingsRepository
 import com.ionecho.openbtmanager.feature.diagnostics.BtEventCollector
 import com.ionecho.openbtmanager.feature.diagnostics.EventLogger
+import com.ionecho.openbtmanager.feature.reconnect.CompanionPresence
 import com.ionecho.openbtmanager.feature.reconnect.GattStrategy
 import com.ionecho.openbtmanager.feature.reconnect.InputDeviceWatcher
 import com.ionecho.openbtmanager.feature.reconnect.NotifyStrategy
 import com.ionecho.openbtmanager.feature.reconnect.ReconnectEngine
 import com.ionecho.openbtmanager.feature.reconnect.ReconnectNotifier
+import com.ionecho.openbtmanager.feature.reconnect.ScanFallback
 import com.ionecho.openbtmanager.feature.reconnect.StrategyChooser
+import com.ionecho.openbtmanager.feature.reconnect.Trigger
 import com.ionecho.openbtmanager.reconnect.ReconnectCoordinator
+import com.ionecho.openbtmanager.reconnect.ScanResultReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,6 +51,10 @@ class AppContainer(context: Context) {
         log = reconnectLog,
         onGiveUp = { notifier.failure(it) },
     )
+    val presence = CompanionPresence(context, reconnectLog)
+    val scanFallback = ScanFallback(context, ScanResultReceiver::class.java, reconnectLog, onHit = {
+        reconnect.trigger(Trigger.PRESENCE_APPEARED, it)
+    })
     val inputWatcher = InputDeviceWatcher(context, database.managedDeviceDao(), bluetooth, reconnect, appScope, reconnectLog)
     val coordinator = ReconnectCoordinator(context, this)
 

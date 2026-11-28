@@ -1,16 +1,24 @@
 package com.ionecho.openbtmanager.reconnect
 
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.IBinder
+import android.os.PowerManager
 import com.ionecho.openbtmanager.AppContainer
 import com.ionecho.openbtmanager.OpenBtManagerApp
+import com.ionecho.openbtmanager.core.data.Transport
 import com.ionecho.openbtmanager.feature.reconnect.ReconnectNotifier
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -45,13 +53,17 @@ class DeviceKeeperService : Service() {
         }
         if (watchJob == null) {
             container.reconnectLog("keeper", "started", null)
-            watchJob = container.appScope.launch { watch() }
+            watchJob = container.appScope.launch {
+                launch { scanWhileScreenOn() }
+                watch()
+            }
         }
         return START_STICKY
     }
 
     override fun onDestroy() {
         watchJob?.cancel()
+        container.scanFallback.update(emptySet())
         container.reconnectLog("keeper", "stopped", null)
         super.onDestroy()
     }
@@ -70,6 +82,43 @@ class DeviceKeeperService : Service() {
                         ?.notify(ReconnectNotifier.STATUS_NOTIFICATION_ID, container.notifier.status(count, reconnectAllIntent()))
                 }
             }
+    }
+
+    /** Opt-in scan for watched LE and dual devices that are not connected, while the screen is on. */
+    private suspend fun scanWhileScreenOn() {
+        val targets = container.database.managedDeviceDao().observeAll().map { all ->
+            all.filter { isWatched(it) && it.transport != Transport.CLASSIC }.map { it.address }.toSet()
+        }
+        combine(
+            container.settingsState.map { it.scanFallback }.distinctUntilChanged(),
+            screenOn(),
+            targets,
+            container.bluetooth.connectedAddresses,
+        ) { enabled, screen, watched, connected ->
+            if (enabled && screen) watched - connected else emptySet()
+        }
+            .distinctUntilChanged()
+            .collect { container.scanFallback.update(it) }
+    }
+
+    // RECEIVER_NOT_EXPORTED is ignored before API 33; screen broadcasts come from the system.
+    @SuppressLint("InlinedApi")
+    private fun screenOn() = callbackFlow {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                trySend(intent.action == Intent.ACTION_SCREEN_ON)
+            }
+        }
+        trySend(getSystemService(PowerManager::class.java)?.isInteractive != false)
+        registerReceiver(
+            receiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            },
+            RECEIVER_NOT_EXPORTED,
+        )
+        awaitClose { unregisterReceiver(receiver) }
     }
 
     private fun reconnectAllIntent(): PendingIntent = PendingIntent.getService(

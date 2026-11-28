@@ -28,6 +28,12 @@ interface ManagedDeviceDao {
     @Query("UPDATE managed_device SET manualDisconnectAt = :at WHERE address = :address")
     suspend fun setManualDisconnectAt(address: String, at: Long?)
 
+    @Query("SELECT * FROM managed_device WHERE cdmAssociationId = :id")
+    suspend fun getByAssociationId(id: Int): ManagedDevice?
+
+    @Query("UPDATE managed_device SET cdmAssociationId = :id WHERE address = :address")
+    suspend fun setAssociationId(address: String, id: Int?)
+
     @Query("UPDATE managed_device SET inputDeviceName = :name, vendorId = :vendorId, productId = :productId WHERE address = :address")
     suspend fun setInputDevice(address: String, name: String, vendorId: Int, productId: Int)
 }

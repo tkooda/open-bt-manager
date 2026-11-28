@@ -23,6 +23,11 @@ class FakeManagedDeviceDao : ManagedDeviceDao {
     override suspend fun setManualDisconnectAt(address: String, at: Long?) =
         change(address) { it.copy(manualDisconnectAt = at) }
 
+    override suspend fun getByAssociationId(id: Int): ManagedDevice? =
+        rows.value.values.firstOrNull { it.cdmAssociationId == id }
+
+    override suspend fun setAssociationId(address: String, id: Int?) = change(address) { it.copy(cdmAssociationId = id) }
+
     override suspend fun setInputDevice(address: String, name: String, vendorId: Int, productId: Int) =
         change(address) { it.copy(inputDeviceName = name, vendorId = vendorId, productId = productId) }
 
