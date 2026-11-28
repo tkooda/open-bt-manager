@@ -1,5 +1,6 @@
 package com.ionecho.openbtmanager.feature.battery
 
+import android.content.Context
 import com.ionecho.openbtmanager.core.bluetooth.BluetoothRepository
 import com.ionecho.openbtmanager.core.bluetooth.BtEvent
 import com.ionecho.openbtmanager.core.data.BatterySample
@@ -15,16 +16,19 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Records battery levels the devices send: 0x2A19 notifications on our GATT sessions and
  * the system BATTERY_LEVEL_CHANGED broadcast. Never reads the level on its own. Only managed
- * devices are recorded.
+ * devices are recorded. Raises one low-battery alert per discharge cycle.
  */
 class BatteryMonitor(
+    context: Context,
     private val bluetooth: BluetoothRepository,
     private val devices: ManagedDeviceDao,
     private val samples: BatterySampleDao,
+    private val notifier: BatteryNotifier,
     private val scope: CoroutineScope,
     private val log: (String, String, String?) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    private val alerts = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val mutex = Mutex()
 
     fun start(): Job = scope.launch {
@@ -48,11 +52,26 @@ class BatteryMonitor(
         if (device?.managed != true) return@withLock
         samples.record(BatterySample(address, clock(), percent, source))
         log("battery_sample", "$percent% from $source", address)
+        val wasAlerted = address in alerted()
+        val step = lowBatteryStep(wasAlerted, percent, device.batteryAlertPct)
+        if (step.alerted != wasAlerted) {
+            alerts.edit().putStringSet(KEY_ALERTED, if (step.alerted) alerted() + address else alerted() - address).apply()
+        }
+        if (step.notify) {
+            log("battery_low", "$percent% is at or below the ${device.batteryAlertPct}% threshold", address)
+            notifier.lowBattery(device, percent)
+        } else if (wasAlerted && !step.alerted) {
+            log("battery_alert_rearmed", "$percent% is above ${device.batteryAlertPct + REARM_MARGIN}%", address)
+        }
     }
+
+    private fun alerted(): Set<String> = alerts.getStringSet(KEY_ALERTED, null).orEmpty()
 
     companion object {
         const val CATEGORY = "battery"
         const val SOURCE_GATT = "gatt"
         const val SOURCE_SYSTEM = "system"
+        private const val PREFS = "battery_alert"
+        private const val KEY_ALERTED = "alerted"
     }
 }

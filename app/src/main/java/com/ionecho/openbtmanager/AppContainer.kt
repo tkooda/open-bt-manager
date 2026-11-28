@@ -7,6 +7,7 @@ import com.ionecho.openbtmanager.core.data.AppDatabase
 import com.ionecho.openbtmanager.core.data.GlobalSettings
 import com.ionecho.openbtmanager.core.data.SettingsRepository
 import com.ionecho.openbtmanager.feature.battery.BatteryMonitor
+import com.ionecho.openbtmanager.feature.battery.BatteryNotifier
 import com.ionecho.openbtmanager.feature.diagnostics.BtEventCollector
 import com.ionecho.openbtmanager.feature.diagnostics.EventLogger
 import com.ionecho.openbtmanager.feature.reconnect.CompanionPresence
@@ -43,10 +44,13 @@ class AppContainer(context: Context) {
     val batteryLog: (String, String, String?) -> Unit = { type, detail, address ->
         eventLogger.log(BatteryMonitor.CATEGORY, type, detail, address)
     }
+    val batteryNotifier = BatteryNotifier(context, { settingsState.value.notificationsEnabled }, batteryLog)
     val battery = BatteryMonitor(
+        context = context,
         bluetooth = bluetooth,
         devices = database.managedDeviceDao(),
         samples = database.batterySampleDao(),
+        notifier = batteryNotifier,
         scope = appScope,
         log = batteryLog,
     )
