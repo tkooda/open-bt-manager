@@ -19,5 +19,6 @@ class OpenBtManagerApp : Application() {
         container.inputWatcher.start()
         container.coordinator.start()
         container.keepAlive.start()
+        container.inputGrabber.start()
     }
 }

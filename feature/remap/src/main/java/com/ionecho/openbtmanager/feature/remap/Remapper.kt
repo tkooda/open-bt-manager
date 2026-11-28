@@ -49,8 +49,17 @@ class Remapper(
     /** Package of the app in front, from window state events. */
     var foregroundPackage: String? = null
 
+    private val _capturing = MutableStateFlow(false)
+
     /** True while the in-app capture screen records a button; inputs then pass through. */
-    var capturing: Boolean = false
+    var capturing: Boolean
+        get() = _capturing.value
+        set(value) {
+            _capturing.value = value
+        }
+
+    /** [capturing] as a flow; the input grab lets go while capturing. */
+    val capturingState: StateFlow<Boolean> = _capturing.asStateFlow()
 
     fun attach(runner: ActionRunner) {
         this.runner = runner

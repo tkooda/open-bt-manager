@@ -25,6 +25,7 @@ import com.ionecho.openbtmanager.feature.reconnect.ReconnectNotifier
 import com.ionecho.openbtmanager.feature.reconnect.ScanFallback
 import com.ionecho.openbtmanager.feature.reconnect.StrategyChooser
 import com.ionecho.openbtmanager.feature.reconnect.Trigger
+import com.ionecho.openbtmanager.feature.remap.InputGrabber
 import com.ionecho.openbtmanager.feature.remap.Remapper
 import com.ionecho.openbtmanager.privileged.CapabilityRegistry
 import com.ionecho.openbtmanager.privileged.PrivilegedBackend
@@ -56,7 +57,10 @@ class AppContainer(context: Context) {
         eventLogger.log(PRIVILEGED_CATEGORY, type, detail, null, capabilities.capabilities.value.tier)
     }
     val privileged: PrivilegedBackend = ShizukuBackend(context, privilegedLog)
-    val capabilities = CapabilityRegistry(privileged, database.capabilityProbeDao(), Build.FINGERPRINT, appScope, privilegedLog)
+    val capabilities: CapabilityRegistry = CapabilityRegistry(
+        privileged, database.capabilityProbeDao(), Build.FINGERPRINT, appScope, privilegedLog,
+        grabProbePath = { inputGrabber.probePath() },
+    )
     val batteryLog: (String, String, String?) -> Unit = { type, detail, address ->
         eventLogger.log(BatteryMonitor.CATEGORY, type, detail, address)
     }
@@ -116,6 +120,16 @@ class AppContainer(context: Context) {
         eventLogger.log(REMAP_CATEGORY, type, detail, address, capabilities.capabilities.value.tier)
     }
     val remapper = Remapper(database.remapBindingDao().observeAll(), database.managedDeviceDao().observeAll(), appScope, remapLog)
+    val inputGrabber: InputGrabber = InputGrabber(
+        backend = privileged,
+        capabilities = capabilities.capabilities,
+        devices = database.managedDeviceDao().observeAll(),
+        bindings = database.remapBindingDao().observeAll(),
+        connected = bluetooth.connectedAddresses,
+        remapper = remapper,
+        scope = appScope,
+        log = remapLog,
+    )
 
     companion object {
         const val RECONNECT_CATEGORY = "reconnect"

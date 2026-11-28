@@ -99,7 +99,7 @@
     <string name="app_scope">App scope</string>
     <string name="scope_all_apps">All apps</string>
     <string name="needs_root">Needs root</string>
-    <string name="needs_root_note">This input can be remapped only with Shizuku running as root.</string>
+    <string name="needs_root_note">This input can be remapped only with Shizuku running as root. Then the device is grabbed while connected: its keys still work, but scroll, movement and mouse buttons without a remap are dropped.</string>
     <string name="capture_title">Press a button on the device</string>
     <string name="capture_note">Press a key or button, or scroll or move the device. Only input from this device counts.</string>
 
