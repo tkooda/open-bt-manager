@@ -1,0 +1,185 @@
+package com.ionecho.openbtmanager.ui.device
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import com.ionecho.openbtmanager.AppContainer
+import com.ionecho.openbtmanager.R
+import com.ionecho.openbtmanager.core.bluetooth.BtDeviceInfo
+import com.ionecho.openbtmanager.core.bluetooth.DeviceType
+import com.ionecho.openbtmanager.core.data.ManagedDevice
+import com.ionecho.openbtmanager.core.data.ReconnectMode
+import com.ionecho.openbtmanager.core.data.Transport
+import com.ionecho.openbtmanager.ui.SectionHeader
+import com.ionecho.openbtmanager.ui.SwitchRow
+import com.ionecho.openbtmanager.ui.label
+import com.ionecho.openbtmanager.ui.toast
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private const val CATEGORY = "settings"
+private const val SHIZUKU_MARKET_URI = "market://details?id=moe.shizuku.privileged.api"
+
+/**
+ * Manage button, then per-device settings. Settings are greyed out until the device is
+ * managed and are kept when it is unmanaged. [autoReconnectAvailable] enables Auto mode.
+ */
+@Composable
+fun DeviceSettingsTab(
+    container: AppContainer,
+    address: String,
+    info: BtDeviceInfo?,
+    managed: ManagedDevice?,
+    autoReconnectAvailable: Boolean,
+) {
+    val context = LocalContext.current
+    val dao = container.database.managedDeviceDao()
+    val scope = container.appScope
+    val isManaged = managed?.managed == true
+    val shown = managed ?: ManagedDevice(address, displayName = "", transport = Transport.CLASSIC)
+
+    fun update(type: String, detail: String, change: (ManagedDevice) -> ManagedDevice) {
+        val current = managed ?: return
+        container.eventLogger.log(CATEGORY, type, detail, address)
+        scope.launch { dao.upsert(change(current)) }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Button(
+            onClick = {
+                scope.launch {
+                    when {
+                        isManaged -> dao.setManaged(address, false)
+                        managed != null -> dao.setManaged(address, true)
+                        else -> dao.upsert(
+                            ManagedDevice(
+                                address = address,
+                                displayName = info?.label() ?: address,
+                                transport = transportOf(info?.type),
+                            ),
+                        )
+                    }
+                }
+                container.eventLogger.log(CATEGORY, if (isManaged) "unmanage" else "manage", "", address)
+            },
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+        ) {
+            Text(stringResource(if (isManaged) R.string.unmanage_device else R.string.manage_device))
+        }
+
+        Column(Modifier.alpha(if (isManaged) 1f else 0.38f)) {
+            SectionHeader(stringResource(R.string.reconnect_mode))
+            Column(Modifier.selectableGroup()) {
+                ModeRow(
+                    title = stringResource(R.string.mode_auto),
+                    note = stringResource(R.string.mode_auto_note),
+                    selected = shown.reconnectMode == ReconnectMode.AUTO,
+                    enabled = isManaged && autoReconnectAvailable,
+                    onSelect = { update("reconnect_mode", "auto") { it.copy(reconnectMode = ReconnectMode.AUTO) } },
+                    chip = if (autoReconnectAvailable) null else ({ ShizukuChip(context) }),
+                )
+                ModeRow(
+                    title = stringResource(R.string.mode_notify),
+                    note = stringResource(R.string.mode_notify_note),
+                    selected = shown.reconnectMode == ReconnectMode.NOTIFY,
+                    enabled = isManaged,
+                    onSelect = { update("reconnect_mode", "notify") { it.copy(reconnectMode = ReconnectMode.NOTIFY) } },
+                )
+                ModeRow(
+                    title = stringResource(R.string.mode_off),
+                    note = stringResource(R.string.mode_off_note),
+                    selected = shown.reconnectMode == ReconnectMode.OFF,
+                    enabled = isManaged,
+                    onSelect = { update("reconnect_mode", "off") { it.copy(reconnectMode = ReconnectMode.OFF) } },
+                )
+            }
+
+            SwitchRow(
+                title = stringResource(R.string.keep_alive),
+                note = stringResource(R.string.keep_alive_note),
+                checked = shown.keepAlive,
+                enabled = isManaged,
+                onCheckedChange = { on -> update("keep_alive", if (on) "on" else "off") { it.copy(keepAlive = on) } },
+            )
+
+            val slider = remember(shown.batteryAlertPct) {
+                SliderState(shown.batteryAlertPct.toFloat(), 19, 0f..100f)
+            }
+            SectionHeader(stringResource(R.string.battery_alert, slider.value.roundToInt()))
+            Slider(
+                state = slider,
+                onValueChange = { slider.value = it },
+                onValueChangeFinished = {
+                    val value = slider.value.roundToInt()
+                    update("battery_alert", "$value%") { it.copy(batteryAlertPct = value) }
+                },
+                enabled = isManaged,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModeRow(
+    title: String,
+    note: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onSelect: () -> Unit,
+    chip: (@Composable () -> Unit)? = null,
+) {
+    ListItem(
+        selected = selected,
+        onClick = onSelect,
+        enabled = enabled,
+        leadingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
+        supportingContent = { Text(note) },
+        trailingContent = chip,
+    ) {
+        Text(title)
+    }
+}
+
+@Composable
+private fun ShizukuChip(context: Context) {
+    AssistChip(
+        onClick = {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, SHIZUKU_MARKET_URI.toUri()))
+            } catch (_: ActivityNotFoundException) {
+                context.toast(R.string.no_store)
+            }
+        },
+        label = { Text(stringResource(R.string.needs_shizuku)) },
+    )
+}
+
+/** Transport for a new managed device. Unknown types are treated as classic. */
+fun transportOf(type: DeviceType?): Transport = when (type) {
+    DeviceType.LE -> Transport.LE
+    DeviceType.DUAL -> Transport.DUAL
+    else -> Transport.CLASSIC
+}
