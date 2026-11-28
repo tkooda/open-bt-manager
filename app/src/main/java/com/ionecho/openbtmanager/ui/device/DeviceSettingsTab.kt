@@ -93,7 +93,11 @@ fun DeviceSettingsTab(
                     }
                     if (!isManaged) {
                         container.coordinator.associate(address) {
-                            associationDialog.launch(IntentSenderRequest.Builder(it).build())
+                            try {
+                                associationDialog.launch(IntentSenderRequest.Builder(it).build())
+                            } catch (e: IllegalStateException) {
+                                container.eventLogger.log(CATEGORY, "association_dialog", "failed: ${e.message}", address)
+                            }
                         }
                     }
                 }
