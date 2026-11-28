@@ -68,6 +68,15 @@ class AppContainer(context: Context) {
         scope = appScope,
         log = batteryLog,
         onSample = { TileService.requestListeningState(context, ComponentName(context, LowestBatteryTileService::class.java)) },
+        systemLevel = { address ->
+            if (!capabilities.capabilities.value.canReadSystemBattery) {
+                null
+            } else {
+                val result = privileged.getBatteryLevel(address)
+                batteryLog("battery_read", "stack cached level on profile connect: ${result.text}", address)
+                result.intValue?.takeIf { it in 0..100 }
+            }
+        },
     )
     val gatt = GattStrategy(context, reconnectLog, battery::onGattValue)
     val privilegedProfile = PrivilegedProfileStrategy(privileged, capabilities.capabilities, bluetooth, reconnectLog)

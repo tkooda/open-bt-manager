@@ -1,5 +1,6 @@
 package com.ionecho.openbtmanager.feature.battery
 
+import android.bluetooth.BluetoothProfile
 import android.content.Context
 import com.ionecho.openbtmanager.core.bluetooth.BluetoothRepository
 import com.ionecho.openbtmanager.core.bluetooth.BtEvent
@@ -8,6 +9,7 @@ import com.ionecho.openbtmanager.core.data.BatterySampleDao
 import com.ionecho.openbtmanager.core.data.ManagedDeviceDao
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -15,8 +17,10 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Records battery levels the devices send: 0x2A19 notifications on our GATT sessions and
- * the system BATTERY_LEVEL_CHANGED broadcast. Never reads the level on its own. Only managed
- * devices are recorded. Raises one low-battery alert per discharge cycle.
+ * the system BATTERY_LEVEL_CHANGED broadcast. When a profile connects, [systemLevel] may return
+ * the level the Bluetooth stack already holds (no request to the device); it is recorded as a
+ * system value. Never polls. Only managed devices are recorded. Raises one low-battery alert per
+ * discharge cycle.
  */
 class BatteryMonitor(
     context: Context,
@@ -27,12 +31,22 @@ class BatteryMonitor(
     private val scope: CoroutineScope,
     private val log: (String, String, String?) -> Unit,
     private val onSample: () -> Unit,
+    private val systemLevel: suspend (String) -> Int? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val alerts = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val mutex = Mutex()
 
     fun start(): Job = scope.launch {
+        launch {
+            bluetooth.events.filterIsInstance<BtEvent.ProfileConnectionChanged>()
+                .filter { it.state == BluetoothProfile.STATE_CONNECTED }
+                .collect { event ->
+                    if (devices.get(event.address)?.managed != true) return@collect
+                    val percent = systemLevel(event.address) ?: return@collect
+                    onLevel(event.address, percent, SOURCE_SYSTEM)
+                }
+        }
         bluetooth.events.filterIsInstance<BtEvent.BatteryLevelChanged>().collect {
             onLevel(it.address, it.percent, SOURCE_SYSTEM)
         }
