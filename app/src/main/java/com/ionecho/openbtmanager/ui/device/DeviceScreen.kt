@@ -91,7 +91,10 @@ fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit, i
                 Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.tab_log)) })
             }
             when (tab) {
-                0 -> DeviceInfoTab(container, address, info, managed, connected)
+                0 -> DeviceInfoTab(
+                    container, address, info, managed, connected, transport,
+                    canPrivilegedConnect = capableProfiles(info, caps).isNotEmpty(),
+                )
                 1 -> DeviceSettingsTab(
                     container, address, info, managed,
                     autoReconnectAvailable = transport != Transport.CLASSIC || capableProfiles(info, caps).isNotEmpty(),
