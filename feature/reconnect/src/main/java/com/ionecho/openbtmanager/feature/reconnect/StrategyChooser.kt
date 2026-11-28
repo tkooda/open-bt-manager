@@ -1,0 +1,37 @@
+package com.ionecho.openbtmanager.feature.reconnect
+
+import com.ionecho.openbtmanager.core.data.ManagedDevice
+import com.ionecho.openbtmanager.core.data.ReconnectMode
+import com.ionecho.openbtmanager.core.data.Transport
+
+data class Choice(val strategy: ReconnectStrategy, val reason: String)
+
+/**
+ * Picks the strategy for one reconnect run. Tier 0: LE and dual devices use [gatt] in Auto
+ * mode or on a user connect; everything else uses [notify]. A privileged strategy goes in
+ * [choose] ahead of the Tier 0 branches and in [all].
+ */
+class StrategyChooser(
+    private val gatt: ReconnectStrategy,
+    private val notify: ReconnectStrategy,
+) {
+    val all: List<ReconnectStrategy> get() = listOf(gatt, notify)
+
+    fun choose(device: ManagedDevice, trigger: Trigger, interactive: Boolean): Choice {
+        val le = device.transport != Transport.CLASSIC
+        return when {
+            le && trigger == Trigger.USER_CONNECT ->
+                Choice(gatt, "${device.transport} device, user connect: GATT autoConnect over LE")
+            le && device.reconnectMode == ReconnectMode.AUTO ->
+                Choice(gatt, "${device.transport} device in AUTO mode: GATT autoConnect over LE (Tier 0)")
+            le ->
+                Choice(notify, "${device.transport} device in ${device.reconnectMode} mode: tap-to-connect notification")
+            trigger == Trigger.USER_CONNECT && interactive ->
+                Choice(notify, "classic device, user connect at Tier 0: open system Bluetooth settings")
+            device.reconnectMode == ReconnectMode.AUTO ->
+                Choice(notify, "classic AUTO needs Shizuku; Tier 0 falls back to a tap-to-connect notification")
+            else ->
+                Choice(notify, "classic device at Tier 0: tap-to-connect notification")
+        }
+    }
+}

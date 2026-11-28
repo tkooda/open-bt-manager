@@ -29,6 +29,7 @@ import com.ionecho.openbtmanager.R
 import com.ionecho.openbtmanager.ui.label
 import com.ionecho.openbtmanager.ui.log.LogView
 import com.ionecho.openbtmanager.ui.openBluetoothSettings
+import kotlinx.coroutines.launch
 
 private const val CATEGORY = "connect"
 
@@ -94,6 +95,8 @@ fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit) {
  * that needs a privileged tier.
  */
 private fun onDisconnect(container: AppContainer, address: String) {
-    container.manualDisconnects.record(address)
+    container.appScope.launch {
+        container.database.managedDeviceDao().setManualDisconnectAt(address, System.currentTimeMillis())
+    }
     container.eventLogger.log(CATEGORY, "manual_disconnect", "manual disconnect", address)
 }

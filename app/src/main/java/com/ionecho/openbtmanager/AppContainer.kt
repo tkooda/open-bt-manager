@@ -7,7 +7,6 @@ import com.ionecho.openbtmanager.core.data.AppDatabase
 import com.ionecho.openbtmanager.core.data.SettingsRepository
 import com.ionecho.openbtmanager.feature.diagnostics.BtEventCollector
 import com.ionecho.openbtmanager.feature.diagnostics.EventLogger
-import com.ionecho.openbtmanager.feature.reconnect.ManualDisconnects
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,5 +19,4 @@ class AppContainer(context: Context) {
     val bluetooth: BluetoothRepository = AndroidBluetoothRepository(context, appScope)
     val eventLogger = EventLogger(database.eventDao(), appScope)
     val btEventCollector = BtEventCollector(bluetooth, eventLogger)
-    val manualDisconnects = ManualDisconnects()
 }

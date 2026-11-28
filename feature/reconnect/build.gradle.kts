@@ -19,3 +19,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    api(project(":core:data"))
+    api(project(":core:bluetooth"))
+
+    testImplementation(testFixtures(project(":core:bluetooth")))
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+}

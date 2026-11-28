@@ -61,4 +61,14 @@ class DaoTest {
         assertEquals(listOf(60), dao.observeForDevice("AA").first().map { it.percent })
         assertEquals(1, dao.observeForDevice("BB").first().size)
     }
+
+    @Test
+    fun manualDisconnectTimeIsStored() = runTest {
+        val dao = db.managedDeviceDao()
+        dao.upsert(ManagedDevice("AA", displayName = "Pad", transport = Transport.LE))
+        dao.setManualDisconnectAt("AA", 1234L)
+        assertEquals(1234L, dao.get("AA")?.manualDisconnectAt)
+        dao.setManualDisconnectAt("AA", null)
+        assertEquals(null, dao.get("AA")?.manualDisconnectAt)
+    }
 }

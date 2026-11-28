@@ -24,6 +24,9 @@ interface ManagedDeviceDao {
 
     @Query("UPDATE managed_device SET managed = :managed WHERE address = :address")
     suspend fun setManaged(address: String, managed: Boolean)
+
+    @Query("UPDATE managed_device SET manualDisconnectAt = :at WHERE address = :address")
+    suspend fun setManualDisconnectAt(address: String, at: Long?)
 }
 
 @Dao

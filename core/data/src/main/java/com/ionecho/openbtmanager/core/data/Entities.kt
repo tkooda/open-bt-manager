@@ -1,5 +1,6 @@
 package com.ionecho.openbtmanager.core.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -26,6 +27,8 @@ data class ManagedDevice(
     val inputDeviceName: String? = null,
     val vendorId: Int? = null,
     val productId: Int? = null,
+    /** Epoch millis of the last manual disconnect, or null. Reconnect holds off for a while after it. */
+    @ColumnInfo(defaultValue = "NULL") val manualDisconnectAt: Long? = null,
 )
 
 /** [code] is a keycode for [InputKind.KEY], or a motion axis/button id for [InputKind.MOTION]. */
