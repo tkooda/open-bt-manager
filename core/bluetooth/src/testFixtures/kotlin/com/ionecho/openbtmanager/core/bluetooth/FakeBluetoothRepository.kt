@@ -9,6 +9,7 @@ class FakeBluetoothRepository(
 ) : BluetoothRepository {
     override val adapterState = MutableStateFlow(AdapterState.ON)
     override val bondedDevices = MutableStateFlow<List<BtDeviceInfo>>(emptyList())
+    override val connectedAddresses = MutableStateFlow<Set<String>>(emptySet())
     override val events = MutableSharedFlow<BtEvent>(extraBufferCapacity = 64)
 
     var refreshCount = 0

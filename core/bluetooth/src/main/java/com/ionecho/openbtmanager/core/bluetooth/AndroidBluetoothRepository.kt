@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 
@@ -32,8 +33,8 @@ class AndroidBluetoothRepository(
     scope: CoroutineScope,
 ) : BluetoothRepository {
     private val context = context.applicationContext
-    private val adapter: BluetoothAdapter? =
-        this.context.getSystemService(BluetoothManager::class.java)?.adapter
+    private val manager: BluetoothManager? = this.context.getSystemService(BluetoothManager::class.java)
+    private val adapter: BluetoothAdapter? = manager?.adapter
     private val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     // RECEIVER_NOT_EXPORTED is ignored before API 33; all actions here are system broadcasts.
@@ -65,6 +66,11 @@ class AndroidBluetoothRepository(
             .map { readBonded() }
             .stateIn(scope, SharingStarted.Eagerly, readBonded())
 
+    override val connectedAddresses: StateFlow<Set<String>> =
+        merge(events, refreshes.map { null })
+            .scan(readGattConnected()) { set, e -> if (e == null) set + readGattConnected() else connectedAfter(set, e) }
+            .stateIn(scope, SharingStarted.Eagerly, readGattConnected())
+
     override fun hasConnectPermission(): Boolean =
         context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
@@ -82,6 +88,16 @@ class AndroidBluetoothRepository(
             adapter.bondedDevices.orEmpty().map { it.toInfo() }.sortedBy { it.address }
         } catch (_: SecurityException) {
             emptyList()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun readGattConnected(): Set<String> {
+        if (manager == null || !hasConnectPermission()) return emptySet()
+        return try {
+            manager.getConnectedDevices(BluetoothProfile.GATT).map { it.address }.toSet()
+        } catch (_: SecurityException) {
+            emptySet()
         }
     }
 

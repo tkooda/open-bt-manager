@@ -41,6 +41,14 @@ sealed interface BtEvent {
     data class BatteryLevelChanged(val address: String, val percent: Int) : BtEvent
 }
 
+/** Applies [event] to a set of connected addresses. Bluetooth turning off drops all links. */
+fun connectedAfter(connected: Set<String>, event: BtEvent): Set<String> = when (event) {
+    is BtEvent.AclConnected -> connected + event.address
+    is BtEvent.AclDisconnected -> connected - event.address
+    is BtEvent.AdapterStateChanged -> if (event.state == AdapterState.ON) connected else emptySet()
+    else -> connected
+}
+
 /**
  * Classifies a MAC address. BR/EDR and dual-mode devices always use a public address.
  * For LE devices the random sub-type is read from the top two bits of the first octet
