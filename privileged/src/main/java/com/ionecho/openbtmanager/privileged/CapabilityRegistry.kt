@@ -25,6 +25,8 @@ class CapabilityRegistry(
     private val scope: CoroutineScope,
     /** Writes one log line: type, detail. */
     private val log: (String, String) -> Unit,
+    /** Input node of a connected managed device, for a real grab probe; null when none. */
+    private val grabProbePath: suspend () -> String? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val _capabilities = MutableStateFlow(Capabilities())
@@ -61,7 +63,11 @@ class CapabilityRegistry(
         dao.clear()
         val results = HashMap<Capability, Boolean>()
         for (capability in Capability.entries) {
-            val result = backend.probe(capability)
+            var result = backend.probe(capability)
+            if (capability == Capability.GRAB_INPUT && result.ok) {
+                // Grab only a managed device, and only one that is connected right now.
+                grabProbePath()?.let { result = backend.probeGrab(it) }
+            }
             results[capability] = result.ok
             dao.upsert(CapabilityProbe(capability.key, fingerprint, result.ok, clock()))
             log("probe", "${capability.key}: ${result.text}")

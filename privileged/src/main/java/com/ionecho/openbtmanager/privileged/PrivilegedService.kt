@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.SystemClock
@@ -14,6 +15,7 @@ import android.view.InputDevice
 import android.view.InputEvent
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import java.io.File
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.util.concurrent.ConcurrentHashMap
@@ -51,6 +53,14 @@ class PrivilegedService @JvmOverloads constructor(private val packageContext: Co
         context?.getSystemService(BluetoothManager::class.java)?.adapter
     }
     private val proxies = ConcurrentHashMap<Int, BluetoothProfile>()
+    private val grabs = ConcurrentHashMap<String, Grab>()
+    private val evdev: String by lazy {
+        try {
+            Evdev.load(packageContext?.applicationInfo?.nativeLibraryDir)
+        } catch (e: Throwable) {
+            "error: ${describe(e)}"
+        }
+    }
 
     override fun destroy() {
         exitProcess(0)
@@ -132,9 +142,151 @@ class PrivilegedService @JvmOverloads constructor(private val packageContext: Co
             }
             Capability.READ_SYSTEM_BATTERY -> "ok: getBatteryLevel returned ${batteryLevel(sampleDevice())}"
             Capability.DUMP_BLUETOOTH -> checkPermission("android.permission.DUMP")
-            Capability.READ_RAW_INPUT, Capability.GRAB_INPUT ->
-                if (uid == 0) "ok: uid 0" else "error: needs uid 0, running as uid $uid"
+            Capability.READ_RAW_INPUT, Capability.GRAB_INPUT -> probeOpen()
             null -> "error: unknown capability $capability"
+        }
+    }
+
+    override fun listInputDevices(): Array<InputNode> {
+        requireEvdev()
+        return eventNodes().mapNotNull { file ->
+            val fd = Evdev.nativeOpen(file.path)
+            if (fd < 0) return@mapNotNull null
+            try {
+                val id = Evdev.nativeId(fd)
+                InputNode().apply {
+                    path = file.path
+                    name = Evdev.nativeName(fd).orEmpty()
+                    vendor = id?.get(1) ?: 0
+                    product = id?.get(2) ?: 0
+                }
+            } finally {
+                Evdev.nativeClose(fd)
+            }
+        }.toTypedArray()
+    }
+
+    override fun grabInput(path: String, callback: IInputCallback): String = call {
+        requireEvdev()
+        requireEventNode(path)
+        if (grabs.containsKey(path)) error("$path is already grabbed")
+        val fd = Evdev.nativeOpen(path)
+        if (fd < 0) error("open $path: errno ${-fd}")
+        val grabbed = Evdev.nativeGrab(fd, true)
+        if (grabbed < 0) {
+            Evdev.nativeClose(fd)
+            error("EVIOCGRAB $path: errno ${-grabbed}")
+        }
+        val name = Evdev.nativeName(fd)
+        val grab = Grab(path, fd, callback)
+        grabs[path] = grab
+        try {
+            callback.asBinder().linkToDeath(grab, 0)
+        } catch (e: Throwable) {
+            grabs.remove(path)
+            Evdev.nativeGrab(fd, false)
+            Evdev.nativeClose(fd)
+            throw e
+        }
+        grab.start()
+        "ok: grabbed $path ($name)"
+    }
+
+    override fun releaseInput(path: String): String = call {
+        val grab = grabs[path] ?: error("$path is not grabbed")
+        grab.stop()
+        grab.join(RELEASE_WAIT_MS)
+        "ok: released $path"
+    }
+
+    override fun probeGrab(path: String): String = call {
+        requireEvdev()
+        requireEventNode(path)
+        if (grabs.containsKey(path)) return@call "ok: $path already grabbed by this service"
+        val fd = Evdev.nativeOpen(path)
+        if (fd < 0) error("open $path: errno ${-fd}")
+        try {
+            val grabbed = Evdev.nativeGrab(fd, true)
+            if (grabbed < 0) error("EVIOCGRAB $path: errno ${-grabbed}")
+            Evdev.nativeGrab(fd, false)
+            "ok: EVIOCGRAB and release on $path"
+        } finally {
+            Evdev.nativeClose(fd)
+        }
+    }
+
+    /** Opens the first input node read-only: shows that raw input can be read and grabbed. */
+    private fun probeOpen(): String {
+        requireEvdev()
+        val nodes = eventNodes()
+        if (nodes.isEmpty()) error("no $INPUT_DIR/event* nodes visible")
+        val fd = Evdev.nativeOpen(nodes[0].path)
+        if (fd < 0) error("open ${nodes[0].path}: errno ${-fd}")
+        Evdev.nativeClose(fd)
+        return "ok: opened ${nodes[0].path} read-only as uid 0"
+    }
+
+    private fun requireEvdev() {
+        val uid = Process.myUid()
+        if (uid != 0) error("needs uid 0, running as uid $uid")
+        if (!evdev.startsWith("ok")) error("native library: $evdev")
+    }
+
+    private fun requireEventNode(path: String) {
+        if (!EVENT_NODE.matches(path)) error("not an input event node: $path")
+    }
+
+    private fun eventNodes(): List<File> =
+        File(INPUT_DIR).listFiles { f -> EVENT_NODE.matches(f.path) }.orEmpty()
+            .sortedBy { it.name.removePrefix("event").toInt() }
+
+    /** One exclusive grab. Its thread reads events until stopped, then releases and closes. */
+    private inner class Grab(val path: String, val fd: Int, val callback: IInputCallback) : IBinder.DeathRecipient {
+        @Volatile private var running = true
+        private val reader = Thread(::loop, "grab-${path.substringAfterLast('/')}")
+
+        fun start() = reader.start()
+
+        fun stop() {
+            running = false
+        }
+
+        fun join(ms: Long) = reader.join(ms)
+
+        override fun binderDied() = stop()
+
+        private fun loop() {
+            val buffer = LongArray(EVENTS_PER_READ * 4)
+            var reason: String? = null
+            while (running) {
+                val n = Evdev.nativeRead(fd, buffer, POLL_MS)
+                if (n < 0) {
+                    reason = if (n == -ENODEV) "device gone" else "read error errno ${-n}"
+                    break
+                }
+                if (n == 0) continue
+                try {
+                    callback.onEvents(buffer.copyOf(n * 4))
+                } catch (_: Throwable) {
+                    // Callback process died; binderDied stops the loop too.
+                    break
+                }
+            }
+            Evdev.nativeGrab(fd, false)
+            Evdev.nativeClose(fd)
+            grabs.remove(path, this)
+            try {
+                callback.asBinder().unlinkToDeath(this, 0)
+            } catch (_: Throwable) {
+                // Already dead.
+            }
+            if (reason != null) {
+                try {
+                    callback.onClosed("$path: $reason")
+                } catch (_: Throwable) {
+                    // Callback process died.
+                }
+            }
         }
     }
 
@@ -242,6 +394,12 @@ class PrivilegedService @JvmOverloads constructor(private val packageContext: Co
     private companion object {
         const val SHELL_PACKAGE = "com.android.shell"
         const val PROXY_TIMEOUT_S = 5L
+        const val INPUT_DIR = "/dev/input"
+        val EVENT_NODE = Regex("/dev/input/event[0-9]+")
+        const val EVENTS_PER_READ = 64
+        const val POLL_MS = 250
+        const val RELEASE_WAIT_MS = 1_000L
+        const val ENODEV = 19
 
         fun findMethod(cls: Class<*>, name: String, vararg params: Class<*>): Method? = try {
             cls.getMethod(name, *params)

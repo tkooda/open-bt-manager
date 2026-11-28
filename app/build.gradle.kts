@@ -57,6 +57,11 @@ android {
         buildConfig = true
     }
 
+    packaging {
+        // Extract native libraries so the Shizuku service process finds them in nativeLibraryDir.
+        jniLibs.useLegacyPackaging = true
+    }
+
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false

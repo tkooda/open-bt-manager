@@ -194,6 +194,26 @@ class ShizukuBackend(
     override suspend fun probe(capability: Capability) =
         callText("probe") { it.probe(capability.key) }
 
+    override suspend fun listInputDevices(): Result<List<InputNode>> =
+        withService("listInputDevices") { it.listInputDevices()?.toList().orEmpty() }
+
+    override suspend fun grabInput(path: String, listener: InputListener): PrivResult {
+        val callback = object : IInputCallback.Stub() {
+            override fun onEvents(events: LongArray?) {
+                if (events != null) listener.onEvents(events)
+            }
+
+            override fun onClosed(reason: String?) = listener.onClosed(reason.orEmpty())
+        }
+        return callText("grabInput") { it.grabInput(path, callback) }
+    }
+
+    override suspend fun releaseInput(path: String) =
+        callText("releaseInput") { it.releaseInput(path) }
+
+    override suspend fun probeGrab(path: String) =
+        callText("probeGrab") { it.probeGrab(path) }
+
     override suspend fun dumpBluetooth(out: OutputStream): PrivResult =
         withService("dumpBluetooth") { s ->
             val pfd = s.dumpBluetooth() ?: error("null pipe")

@@ -1,5 +1,8 @@
 package com.ionecho.openbtmanager.privileged;
 
+import com.ionecho.openbtmanager.privileged.IInputCallback;
+import com.ionecho.openbtmanager.privileged.InputNode;
+
 /**
  * Runs in the Shizuku user service process (uid 2000 for adb, uid 0 for root). Every call
  * catches its own errors and returns a line starting with "ok" or "error" that the app logs
@@ -27,4 +30,18 @@ interface IPrivilegedService {
 
     /** Harmless call that shows whether capability works in this process. */
     String probe(String capability) = 7;
+
+    /** Every /dev/input/eventN node this process can open. Needs uid 0. */
+    InputNode[] listInputDevices() = 8;
+
+    /**
+     * Opens [path], takes an exclusive grab (EVIOCGRAB) and sends its events to [callback]
+     * until releaseInput, the device going away, or the callback dying. Needs uid 0.
+     */
+    String grabInput(String path, IInputCallback callback) = 9;
+
+    String releaseInput(String path) = 10;
+
+    /** Grabs [path] and releases it at once; ok when this process already holds the grab. */
+    String probeGrab(String path) = 11;
 }

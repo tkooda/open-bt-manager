@@ -27,7 +27,7 @@ class CapabilityRegistryTest {
         override suspend fun clear() = rows.clear()
     }
 
-    private class FakeBackend(private val works: Set<Capability>) : PrivilegedBackend {
+    private class FakeBackend(private val works: Set<Capability>, private val grabWorks: Boolean = true) : PrivilegedBackend {
         override val state = MutableStateFlow<BackendState>(BackendState.NotRunning)
         val probed = mutableListOf<Capability>()
         override fun start() = Unit
@@ -44,10 +44,18 @@ class CapabilityRegistryTest {
             probed += capability
             return if (capability in works) PrivResult(true, "ok") else no()
         }
+        val grabProbed = mutableListOf<String>()
+        override suspend fun listInputDevices(): Result<List<InputNode>> = Result.success(emptyList())
+        override suspend fun grabInput(path: String, listener: InputListener) = no()
+        override suspend fun releaseInput(path: String) = no()
+        override suspend fun probeGrab(path: String): PrivResult {
+            grabProbed += path
+            return if (grabWorks) PrivResult(true, "ok") else no()
+        }
     }
 
-    private fun TestScope.registry(dao: FakeDao, backend: FakeBackend, fingerprint: String) =
-        CapabilityRegistry(backend, dao, fingerprint, backgroundScope, { _, _ -> }, clock = { 1L }).also {
+    private fun TestScope.registry(dao: FakeDao, backend: FakeBackend, fingerprint: String, grabPath: String? = null) =
+        CapabilityRegistry(backend, dao, fingerprint, backgroundScope, { _, _ -> }, { grabPath }, clock = { 1L }).also {
             it.start()
             runCurrent()
         }
@@ -97,5 +105,26 @@ class CapabilityRegistryTest {
         runCurrent()
         assertTrue(reg.capabilities.value.canGrabInput)
         assertEquals(2, reg.capabilities.value.tier)
+    }
+
+    @Test
+    fun grabProbeUsesConnectedManagedDeviceWhenThere() = runTest {
+        val backend = FakeBackend(works = Capability.entries.toSet(), grabWorks = false)
+        val reg = registry(FakeDao(), backend, "x", grabPath = "/dev/input/event7")
+        backend.state.value = BackendState.Ready(0)
+        runCurrent()
+        assertEquals(listOf("/dev/input/event7"), backend.grabProbed)
+        assertTrue(reg.capabilities.value.canReadRawInput)
+        assertFalse(reg.capabilities.value.canGrabInput)
+    }
+
+    @Test
+    fun grabProbeWithoutDeviceUsesOpenResult() = runTest {
+        val backend = FakeBackend(works = Capability.entries.toSet(), grabWorks = false)
+        val reg = registry(FakeDao(), backend, "x")
+        backend.state.value = BackendState.Ready(0)
+        runCurrent()
+        assertTrue(backend.grabProbed.isEmpty())
+        assertTrue(reg.capabilities.value.canGrabInput)
     }
 }

@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  SDK_PACKAGES: platforms;android-37.2 build-tools;37.0.0 platform-tools
+  SDK_PACKAGES: platforms;android-37.2 build-tools;37.0.0 platform-tools ndk;29.0.14206865 cmake;3.31.6
 
 jobs:
   build:
