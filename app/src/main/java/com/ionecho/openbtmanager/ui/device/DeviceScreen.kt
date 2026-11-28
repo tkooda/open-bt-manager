@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,6 +50,11 @@ fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit, i
     val name = info?.label() ?: managed?.displayName ?: address
     val transport = managed?.transport ?: transportOf(info?.type)
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
+    var capturing by rememberSaveable { mutableStateOf(false) }
+    if (capturing) {
+        CaptureScreen(container, address, managed, onDone = { capturing = false })
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -86,7 +92,11 @@ fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit, i
             }
             when (tab) {
                 0 -> DeviceInfoTab(container, address, info, managed, connected)
-                1 -> DeviceSettingsTab(container, address, info, managed, autoReconnectAvailable = transport != Transport.CLASSIC || capableProfiles(info, caps).isNotEmpty())
+                1 -> DeviceSettingsTab(
+                    container, address, info, managed,
+                    autoReconnectAvailable = transport != Transport.CLASSIC || capableProfiles(info, caps).isNotEmpty(),
+                    onAddButton = { capturing = true },
+                )
                 else -> {
                     val events = remember(address) { container.database.eventDao().observeForDevice(address) }
                     LogView(container, events)

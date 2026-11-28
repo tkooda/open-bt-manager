@@ -79,6 +79,30 @@
     <string name="remap_service_summary">Changes what the buttons on your managed Bluetooth devices do.</string>
     <string name="remap_service_description">Open Bluetooth Manager uses this service to change what the buttons on your managed Bluetooth devices do. It sees key presses, but acts only on keys from the devices you set up under Buttons in the app. All other keys pass on unchanged. It notes which app is in front, so that a button can do something different in one app. When you pick such an action, it can press Back, Home or Recent apps, open the notifications, take a screenshot, lock the screen, or swipe and tap the screen for you. It does not read what is on the screen and it sends nothing off this phone. It is idle while no button is set up.</string>
 
+    <string name="buttons">Buttons</string>
+    <string name="remap_service">Button remap service</string>
+    <string name="remap_service_on">On</string>
+    <string name="remap_service_off">Off. Tap to turn on.</string>
+    <string name="remap_disclosure">To change what the buttons on this device do, Open Bluetooth Manager needs its accessibility service turned on.\n\nThe service sees key presses, but acts only on keys from the devices you set up here. All other keys pass on unchanged. It notes which app is in front, so that a button can do something different in one app. For the actions you pick, it can press Back, Home or Recent apps, open the notifications, take a screenshot, lock the screen, or swipe and tap the screen. It does not read what is on the screen and it sends nothing off this phone.\n\nNext, find Open Bluetooth Manager buttons in Accessibility settings and turn it on. If Android says the setting is restricted, open App info for this app, tap the menu, and allow restricted settings.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="no_settings">Settings not found</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="add_button">Add button</string>
+    <string name="press_type">Press type</string>
+    <string name="press_short">Short</string>
+    <string name="press_long">Long</string>
+    <string name="press_double">Double</string>
+    <string name="action">Action</string>
+    <string name="action_app">App to launch</string>
+    <string name="action_key">Key to send</string>
+    <string name="app_scope">App scope</string>
+    <string name="scope_all_apps">All apps</string>
+    <string name="needs_root">Needs root</string>
+    <string name="needs_root_note">This input can be remapped only with Shizuku running as root.</string>
+    <string name="capture_title">Press a button on the device</string>
+    <string name="capture_note">Press a key or button, or scroll or move the device. Only input from this device counts.</string>
+
     <string name="filter">Filter</string>
     <string name="clear_log">Clear view</string>
     <string name="save_log">Save log</string>

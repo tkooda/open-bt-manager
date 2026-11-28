@@ -49,6 +49,7 @@ private const val SHIZUKU_MARKET_URI = "market://details?id=moe.shizuku.privileg
 /**
  * Manage button, then per-device settings. Settings are greyed out until the device is
  * managed and are kept when it is unmanaged. [autoReconnectAvailable] enables Auto mode.
+ * [onAddButton] opens the button capture screen.
  */
 @Composable
 fun DeviceSettingsTab(
@@ -57,6 +58,7 @@ fun DeviceSettingsTab(
     info: BtDeviceInfo?,
     managed: ManagedDevice?,
     autoReconnectAvailable: Boolean,
+    onAddButton: () -> Unit,
 ) {
     val context = LocalContext.current
     val dao = container.database.managedDeviceDao()
@@ -151,6 +153,8 @@ fun DeviceSettingsTab(
                 enabled = isManaged,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+
+            ButtonsSection(container, address, enabled = isManaged, onAddButton = onAddButton)
         }
     }
 }
