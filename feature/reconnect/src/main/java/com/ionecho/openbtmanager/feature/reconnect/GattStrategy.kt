@@ -64,13 +64,13 @@ class GattStrategy(
             return if (ok) Outcome.PENDING else Outcome.FAILED
         }
         val remote = adapter.getRemoteDevice(address)
-        val gatt = remote.connectGatt(context, true, Callback(address), BluetoothDevice.TRANSPORT_LE)
+        val gatt = remote.connectGatt(context, autoConnectFor(device), Callback(address), BluetoothDevice.TRANSPORT_LE)
         if (gatt == null) {
             log("gatt_open", "failed: connectGatt returned null", address)
             return Outcome.FAILED
         }
         sessions[address] = gatt
-        log("gatt_open", "connectGatt(autoConnect=true, TRANSPORT_LE) issued", address)
+        log("gatt_open", "connectGatt(autoConnect=${autoConnectFor(device)}, TRANSPORT_LE) issued", address)
         return Outcome.PENDING
     }
 
@@ -256,3 +256,6 @@ internal fun gattStatusName(status: Int) = when (status) {
     257 -> "GATT_FAILURE"
     else -> "code $status"
 }
+
+/** Only managed devices get a standing autoConnect request; an unmanaged device must not be reconnected by the stack. */
+internal fun autoConnectFor(device: ManagedDevice): Boolean = device.managed
