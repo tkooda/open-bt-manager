@@ -25,7 +25,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Foreground service (type connectedDevice) that keeps the process, and so the GATT sessions
- * and the reconnect engine, alive while at least one managed device has mode Auto or Notify.
+ * and the reconnect engine, alive while at least one managed device has mode Auto or Notify
+ * or keep-alive on.
  * Shows a silent "Watching N devices" notification with a "Reconnect all" action.
  */
 class DeviceKeeperService : Service() {
@@ -70,11 +71,11 @@ class DeviceKeeperService : Service() {
 
     private suspend fun watch() {
         container.database.managedDeviceDao().observeAll()
-            .map { all -> all.count(::isWatched) }
+            .map { all -> all.count(::needsKeeper) }
             .distinctUntilChanged()
             .collect { count ->
                 if (count == 0) {
-                    container.reconnectLog("keeper", "no watched devices; stopping", null)
+                    container.reconnectLog("keeper", "no watched or keep-alive devices; stopping", null)
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 } else {

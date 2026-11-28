@@ -12,7 +12,7 @@ data class Choice(val strategy: ReconnectStrategy?, val reason: String)
  * mode or on a user connect; everything else uses [notify], which only acts on presence and
  * user connect (other triggers do not mean the device is nearby). Classic devices use
  * [privileged] first, on a user connect or in Auto mode, when [canPrivileged] says a profile
- * of the device can be connected.
+ * of the device can be connected, and also after an ACL drop when keep-alive is on.
  */
 class StrategyChooser(
     private val gatt: ReconnectStrategy,
@@ -24,10 +24,16 @@ class StrategyChooser(
 
     fun choose(device: ManagedDevice, trigger: Trigger, interactive: Boolean): Choice {
         val le = device.transport != Transport.CLASSIC
-        val wanted = trigger == Trigger.USER_CONNECT || device.reconnectMode == ReconnectMode.AUTO
+        val keepAlive = keepAliveReconnects(device, trigger)
+        val wanted = trigger == Trigger.USER_CONNECT || device.reconnectMode == ReconnectMode.AUTO || keepAlive
+        val why = when {
+            trigger == Trigger.USER_CONNECT -> "user connect"
+            device.reconnectMode == ReconnectMode.AUTO -> "AUTO mode"
+            else -> "keep-alive"
+        }
         return when {
             privileged != null && !le && wanted && canPrivileged(device) ->
-                Choice(privileged, "classic device, ${if (trigger == Trigger.USER_CONNECT) "user connect" else "AUTO mode"}: privileged profile connect")
+                Choice(privileged, "classic device, $why: privileged profile connect")
             le && trigger == Trigger.USER_CONNECT ->
                 Choice(gatt, "${device.transport} device, user connect: GATT autoConnect over LE")
             le && device.reconnectMode == ReconnectMode.AUTO ->

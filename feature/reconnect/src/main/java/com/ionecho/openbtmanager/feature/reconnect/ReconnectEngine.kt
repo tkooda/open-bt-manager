@@ -49,7 +49,8 @@ interface ReconnectStrategy {
  * Decides when to reconnect managed devices and runs the backoff. Retries follow [backoffMs]
  * (attempt, wait, attempt, ...) and stop when the link is up or the list is used up; the next
  * trigger starts again. Never runs while the device is connected or within [HOLD_MS] of a
- * manual disconnect. Only managed devices with mode other than Off, except [userConnect].
+ * manual disconnect. Only managed devices with mode other than Off, except [userConnect] and
+ * keep-alive reconnects of classic devices after an ACL drop.
  */
 class ReconnectEngine(
     private val bluetooth: BluetoothRepository,
@@ -182,7 +183,8 @@ class ReconnectEngine(
                 if (!quietIfUnmanaged) log("skip", "$trigger: device not managed", address)
                 return
             }
-            if (device.reconnectMode == ReconnectMode.OFF) {
+            val keepAlive = keepAliveReconnects(device, trigger)
+            if (device.reconnectMode == ReconnectMode.OFF && !keepAlive) {
                 log("skip", "$trigger: reconnect mode OFF", address)
                 return
             }
@@ -192,6 +194,7 @@ class ReconnectEngine(
                 log("skip", "$trigger: manual disconnect ${(now - last) / 1000}s ago, holding for ${HOLD_MS / 60_000} min", address)
                 return
             }
+            if (keepAlive) log("keep_alive", "$trigger not caused by the user: reconnecting now (keep-alive on)", address)
         }
         if (address in bluetooth.connectedAddresses.value) {
             log("skip", "$trigger: already connected", address)

@@ -17,6 +17,7 @@ import com.ionecho.openbtmanager.feature.diagnostics.EventLogger
 import com.ionecho.openbtmanager.feature.reconnect.CompanionPresence
 import com.ionecho.openbtmanager.feature.reconnect.GattStrategy
 import com.ionecho.openbtmanager.feature.reconnect.InputDeviceWatcher
+import com.ionecho.openbtmanager.feature.reconnect.KeepAliveController
 import com.ionecho.openbtmanager.feature.reconnect.NotifyStrategy
 import com.ionecho.openbtmanager.feature.reconnect.PrivilegedProfileStrategy
 import com.ionecho.openbtmanager.feature.reconnect.ReconnectEngine
@@ -94,6 +95,14 @@ class AppContainer(context: Context) {
         scope = appScope,
         log = reconnectLog,
         onGiveUp = { notifier.failure(it) },
+    )
+    val keepAlive = KeepAliveController(
+        devices = database.managedDeviceDao().observeAll(),
+        connected = bluetooth.connectedAddresses,
+        scope = appScope,
+        log = reconnectLog,
+        hold = gatt::hold,
+        unhold = gatt::unhold,
     )
     val presence = CompanionPresence(context, reconnectLog)
     val scanFallback = ScanFallback(context, ScanResultReceiver::class.java, reconnectLog, onHit = {

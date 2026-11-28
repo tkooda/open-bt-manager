@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Follows managed devices: starts the keeper service while any device is watched, observes
+ * Follows managed devices: starts the keeper service while any device needs it, observes
  * presence of watched devices, and stops reconnects (closing GATT) and presence observation
  * for a device that is unmanaged or set to Off. Associations are kept.
  */
@@ -30,6 +30,7 @@ class ReconnectCoordinator(private val context: Context, private val container: 
             container.bluetooth.adapterState.drop(1).filter { it == AdapterState.ON }.collect { rearm("Bluetooth on") }
         }
         var previous = emptyMap<String, ManagedDevice>()
+        var keeperNeeded = false
         dao.observeAll().collect { all ->
             val watched = all.filter(::isWatched).associateBy { it.address }
             for ((address, old) in previous - watched.keys) {
@@ -40,9 +41,12 @@ class ReconnectCoordinator(private val context: Context, private val container: 
             for ((address, device) in watched - previous.keys) {
                 if (presence.isAssociated(address)) presence.startObserving(device)
             }
-            if (watched.isNotEmpty() && previous.isEmpty()) {
-                DeviceKeeperService.start(context, container, watched.size)
+            val kept = all.count(::needsKeeper)
+            if (kept > 0 && !keeperNeeded) {
+                container.reconnectLog("keeper", "$kept device(s) need the keeper (reconnect or keep-alive)", null)
+                DeviceKeeperService.start(context, container, kept)
             }
+            keeperNeeded = kept > 0
             previous = watched
         }
     }
@@ -90,3 +94,6 @@ class ReconnectCoordinator(private val context: Context, private val container: 
 
 /** A device the keeper watches: managed, with reconnect mode Auto or Notify. */
 fun isWatched(device: ManagedDevice): Boolean = device.managed && device.reconnectMode != ReconnectMode.OFF
+
+/** A device that needs the keeper service: watched, or managed with keep-alive on. */
+fun needsKeeper(device: ManagedDevice): Boolean = isWatched(device) || (device.managed && device.keepAlive)

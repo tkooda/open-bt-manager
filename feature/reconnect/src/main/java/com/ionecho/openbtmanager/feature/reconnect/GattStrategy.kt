@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import com.ionecho.openbtmanager.core.data.ManagedDevice
+import com.ionecho.openbtmanager.core.data.ReconnectMode
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.update
  * re-arms the same GATT; an error status closes it so the next attempt opens a fresh one.
  * After each connect it discovers services and enables Battery Level (0x2A19) notifications;
  * values the device pushes go to [onBatteryValue]. It never reads the level itself.
+ * Keep-alive: [hold] keeps a client open while the link is up; [release] then leaves it open.
  */
 class GattStrategy(
     context: Context,
@@ -36,6 +38,8 @@ class GattStrategy(
     private val context = context.applicationContext
     private val adapter = this.context.getSystemService(BluetoothManager::class.java)?.adapter
     private val sessions = ConcurrentHashMap<String, BluetoothGatt>()
+    private val held = ConcurrentHashMap.newKeySet<String>()
+    private val linked = ConcurrentHashMap.newKeySet<String>()
     private val _services = MutableStateFlow<Map<String, List<String>>>(emptyMap())
 
     /** GATT service UUIDs discovered per address in this process. */
@@ -70,7 +74,54 @@ class GattStrategy(
         return Outcome.PENDING
     }
 
+    /**
+     * Keep-alive: keeps our GATT client to the device open while its link is up, so the stack
+     * holds the link. Opens one when none is open (autoConnect only in Auto mode). No reads.
+     */
+    @SuppressLint("MissingPermission")
+    fun hold(device: ManagedDevice) {
+        val address = device.address
+        held += address
+        if (adapter == null || context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            log("keep_alive", "cannot open a GATT client: no adapter or BLUETOOTH_CONNECT not granted", address)
+            return
+        }
+        val existing = sessions[address]
+        if (existing != null) {
+            if (address in linked) {
+                log("keep_alive", "our GATT client is already connected; holding it open", address)
+            } else {
+                log("keep_alive", "re-armed our GATT client to hold the link: connect() returned ${existing.connect()}", address)
+            }
+            return
+        }
+        val auto = device.reconnectMode == ReconnectMode.AUTO
+        val gatt = adapter.getRemoteDevice(address).connectGatt(context, auto, Callback(address), BluetoothDevice.TRANSPORT_LE)
+        if (gatt == null) {
+            log("keep_alive", "connectGatt returned null; cannot hold the link", address)
+            return
+        }
+        sessions[address] = gatt
+        log("keep_alive", "connectGatt(autoConnect=$auto, TRANSPORT_LE) issued to hold the link", address)
+    }
+
+    /** Ends the keep-alive hold on [address]; closes our GATT client when [close] is true. */
+    fun unhold(address: String, close: Boolean) {
+        if (!held.remove(address)) return
+        if (close && close(address)) log("keep_alive", "closed our GATT client: hold ended", address)
+    }
+
+    /** A user disconnect ends the keep-alive hold so [release] closes the client. Not a forced disconnect. */
+    override suspend fun disconnect(address: String): Boolean {
+        held.remove(address)
+        return false
+    }
+
     override fun release(address: String) {
+        if (address in held) {
+            log("gatt_close", "kept our GATT open: keep-alive on", address)
+            return
+        }
         if (close(address)) {
             log("gatt_close", "closed our GATT; the system HID link may stay connected (Tier 0 cannot force it down)", address)
         }
@@ -84,6 +135,7 @@ class GattStrategy(
 
     @SuppressLint("MissingPermission")
     private fun close(address: String): Boolean {
+        linked.remove(address)
         val gatt = sessions.remove(address) ?: return false
         try {
             gatt.close()
@@ -97,6 +149,9 @@ class GattStrategy(
     private inner class Callback(private val address: String) : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             log("gatt_state", "status=$status (${gattStatusName(status)}) state=${stateName(newState)}", address)
+            if (sessions[address] === gatt) {
+                if (newState == BluetoothProfile.STATE_CONNECTED) linked += address else linked -= address
+            }
             if (status != BluetoothGatt.GATT_SUCCESS && newState == BluetoothProfile.STATE_DISCONNECTED) {
                 if (sessions[address] === gatt && close(address)) {
                     log("gatt_close", "closed GATT after error status $status; next attempt opens a new one", address)

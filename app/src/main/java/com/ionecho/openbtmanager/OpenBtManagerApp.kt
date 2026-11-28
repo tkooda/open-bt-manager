@@ -18,5 +18,6 @@ class OpenBtManagerApp : Application() {
         container.reconnect.start()
         container.inputWatcher.start()
         container.coordinator.start()
+        container.keepAlive.start()
     }
 }
