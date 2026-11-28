@@ -1,11 +1,15 @@
 package com.ionecho.openbtmanager.privileged
 
+import android.annotation.SuppressLint
+
 /**
  * JNI calls on /dev/input/eventN nodes. Load only in the privileged service process: the
  * app process cannot open these nodes. Errors are negative errno values.
  */
 internal object Evdev {
     /** Loads the library once; [libraryDir] is the app's native library dir, a fallback path. */
+    // The fallback path is this app's own extracted library dir, for class loaders without one.
+    @SuppressLint("UnsafeDynamicallyLoadedCode")
     @Synchronized
     fun load(libraryDir: String?): String {
         loaded?.let { return it }
