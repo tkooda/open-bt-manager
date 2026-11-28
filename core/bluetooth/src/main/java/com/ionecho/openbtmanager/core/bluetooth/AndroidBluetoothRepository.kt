@@ -66,16 +66,28 @@ class AndroidBluetoothRepository(
             .map { readBonded() }
             .stateIn(scope, SharingStarted.Eagerly, readBonded())
 
+    // Devices connected on public profiles (A2DP, headset), read from profile proxies.
+    private val profileConnected = MutableSharedFlow<Set<String>>(replay = 4, extraBufferCapacity = 4)
+
     override val connectedAddresses: StateFlow<Set<String>> =
-        merge(events, refreshes.map { null })
-            .scan(readGattConnected()) { set, e -> if (e == null) set + readGattConnected() else connectedAfter(set, e) }
+        merge(
+            events.map { e -> { set: Set<String> -> connectedAfter(set, e) } },
+            refreshes.map { { set: Set<String> -> set + readGattConnected() } },
+            profileConnected.map { seed -> { set: Set<String> -> set + seed } },
+        )
+            .scan(readGattConnected()) { set, apply -> apply(set) }
             .stateIn(scope, SharingStarted.Eagerly, readGattConnected())
+
+    init {
+        readProfileConnected()
+    }
 
     override fun hasConnectPermission(): Boolean =
         context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
     override fun refresh() {
         refreshes.tryEmit(Unit)
+        readProfileConnected()
     }
 
     private fun readAdapterState(): AdapterState =
@@ -98,6 +110,28 @@ class AndroidBluetoothRepository(
             manager.getConnectedDevices(BluetoothProfile.GATT).map { it.address }.toSet()
         } catch (_: SecurityException) {
             emptySet()
+        }
+    }
+
+    /** Seeds classic links from the A2DP and headset proxies. The HID host proxy is not public. */
+    @SuppressLint("MissingPermission")
+    private fun readProfileConnected() {
+        if (adapter == null || !hasConnectPermission()) return
+        for (profile in listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET)) {
+            val listener = object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(p: Int, proxy: BluetoothProfile) {
+                    val connected = try {
+                        proxy.connectedDevices.map { it.address }.toSet()
+                    } catch (_: SecurityException) {
+                        emptySet()
+                    }
+                    adapter.closeProfileProxy(p, proxy)
+                    profileConnected.tryEmit(connected)
+                }
+
+                override fun onServiceDisconnected(p: Int) = Unit
+            }
+            adapter.getProfileProxy(context, listener, profile)
         }
     }
 

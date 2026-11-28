@@ -10,9 +10,9 @@ interface BluetoothRepository {
     val bondedDevices: StateFlow<List<BtDeviceInfo>>
 
     /**
-     * Addresses with a live link: LE GATT links found at start and on [refresh], then ACL connect and
-     * disconnect broadcasts. Classic links that existed before the process started are
-     * not known until their next broadcast.
+     * Addresses with a live link: LE GATT links and A2DP/headset links found at start and on
+     * [refresh], then ACL connect and disconnect broadcasts. Other classic links (e.g. HID) that
+     * existed before the process started are not known until their next broadcast.
      */
     val connectedAddresses: StateFlow<Set<String>>
 

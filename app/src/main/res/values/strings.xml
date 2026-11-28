@@ -22,6 +22,8 @@
     <string name="unknown_device">Unknown device</string>
     <string name="battery_pct">%1$d%%</string>
 
+    <string name="tile_reconnect">Reconnect devices</string>
+
     <string name="connect">Connect</string>
     <string name="disconnect">Disconnect</string>
 

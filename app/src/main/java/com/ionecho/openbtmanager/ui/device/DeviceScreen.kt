@@ -21,22 +21,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.ionecho.openbtmanager.AppContainer
 import com.ionecho.openbtmanager.R
+import com.ionecho.openbtmanager.core.data.ManagedDevice
+import com.ionecho.openbtmanager.core.data.Transport
 import com.ionecho.openbtmanager.ui.label
 import com.ionecho.openbtmanager.ui.log.LogView
-import com.ionecho.openbtmanager.ui.openBluetoothSettings
-import kotlinx.coroutines.launch
 
 private const val CATEGORY = "connect"
 
+/** Index of the Log tab. */
+const val DEVICE_TAB_LOG = 2
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit) {
-    val context = LocalContext.current
+fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit, initialTab: Int = 0) {
     val bonded by container.bluetooth.bondedDevices.collectAsState()
     val connectedSet by container.bluetooth.connectedAddresses.collectAsState()
     val managedFlow = remember(address) { container.database.managedDeviceDao().observe(address) }
@@ -44,7 +45,8 @@ fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit) {
     val info = bonded.firstOrNull { it.address == address }
     val connected = address in connectedSet
     val name = info?.label() ?: managed?.displayName ?: address
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val transport = managed?.transport ?: transportOf(info?.type)
+    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
 
     Scaffold(
         topBar = {
@@ -58,12 +60,14 @@ fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit) {
                 actions = {
                     TextButton(onClick = {
                         if (connected) {
-                            onDisconnect(container, address)
+                            container.eventLogger.log(CATEGORY, "user_disconnect", "user tapped Disconnect", address)
+                            container.reconnect.userDisconnect(address, transport)
                         } else {
-                            container.eventLogger.log(CATEGORY, "user_connect", "opening system Bluetooth settings", address)
-                            if (!context.openBluetoothSettings()) {
-                                container.eventLogger.log(CATEGORY, "user_connect", "failed: no Bluetooth settings screen", address)
-                            }
+                            container.eventLogger.log(CATEGORY, "user_connect", "user tapped Connect", address)
+                            container.reconnect.userConnect(
+                                address,
+                                fallback = ManagedDevice(address, displayName = name, transport = transport, managed = false),
+                            )
                         }
                     }) {
                         Text(stringResource(if (connected) R.string.disconnect else R.string.connect))
@@ -80,7 +84,7 @@ fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit) {
             }
             when (tab) {
                 0 -> DeviceInfoTab(container, address, info, managed, connected)
-                1 -> DeviceSettingsTab(container, address, info, managed, autoReconnectAvailable = false)
+                1 -> DeviceSettingsTab(container, address, info, managed, autoReconnectAvailable = transport != Transport.CLASSIC)
                 else -> {
                     val events = remember(address) { container.database.eventDao().observeForDevice(address) }
                     LogView(container, events)
@@ -88,15 +92,4 @@ fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit) {
             }
         }
     }
-}
-
-/**
- * Records a manual disconnect so reconnect logic can hold off. No link is torn down yet;
- * that needs a privileged tier.
- */
-private fun onDisconnect(container: AppContainer, address: String) {
-    container.appScope.launch {
-        container.database.managedDeviceDao().setManualDisconnectAt(address, System.currentTimeMillis())
-    }
-    container.eventLogger.log(CATEGORY, "manual_disconnect", "manual disconnect", address)
 }
