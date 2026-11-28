@@ -1,6 +1,15 @@
 package com.ionecho.openbtmanager.ui.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -10,22 +19,36 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ionecho.openbtmanager.AppContainer
 import com.ionecho.openbtmanager.BuildConfig
 import com.ionecho.openbtmanager.R
 import com.ionecho.openbtmanager.core.data.GlobalSettings
+import com.ionecho.openbtmanager.feature.diagnostics.logFileName
+import com.ionecho.openbtmanager.privileged.BackendState
+import com.ionecho.openbtmanager.privileged.Capability
+import com.ionecho.openbtmanager.privileged.PrivResult
+import com.ionecho.openbtmanager.privileged.ShizukuBackend
 import com.ionecho.openbtmanager.ui.SectionHeader
 import com.ionecho.openbtmanager.ui.SwitchRow
+import com.ionecho.openbtmanager.ui.toast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,7 +90,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
             )
 
             SectionHeader(stringResource(R.string.settings_privileges))
-            PrivilegesSection()
+            PrivilegesSection(container)
 
             SectionHeader(stringResource(R.string.settings_about))
             ListItem { Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME)) }
@@ -78,8 +101,95 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
     }
 }
 
-/** Shizuku and root status with per-capability probe results. Not wired yet. */
+/** Shizuku status with an action, tier, per-capability probe results, Re-probe and Bluetooth dump. */
 @Composable
-fun PrivilegesSection() {
-    ListItem { Text(stringResource(R.string.shizuku_not_detected)) }
+fun PrivilegesSection(container: AppContainer) {
+    val context = LocalContext.current
+    val state by container.privileged.state.collectAsState()
+    val caps by container.capabilities.capabilities.collectAsState()
+    LifecycleResumeEffect(Unit) {
+        container.privileged.refresh()
+        onPauseOrDispose { }
+    }
+    val dumpSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) container.appScope.launch { saveDump(context.applicationContext, container, uri) }
+    }
+
+    val (status, action) = when (val s = state) {
+        BackendState.NotInstalled -> stringResource(R.string.shizuku_not_installed) to R.string.shizuku_install
+        BackendState.NotRunning -> stringResource(R.string.shizuku_not_running) to R.string.shizuku_start
+        BackendState.NoPermission -> stringResource(R.string.shizuku_no_permission) to R.string.shizuku_grant
+        is BackendState.Ready -> stringResource(R.string.shizuku_ready, s.uid) to null
+    }
+    ListItem(
+        headlineContent = { Text(status) },
+        trailingContent = action?.let {
+            {
+                TextButton(onClick = { shizukuAction(context, container, state) }) { Text(stringResource(it)) }
+            }
+        },
+    )
+    ListItem(headlineContent = { Text(stringResource(R.string.privileges_tier, caps.tier)) })
+    for (capability in Capability.entries) {
+        val probed = caps.results[capability]
+        val result = when {
+            probed == null -> R.string.probe_none
+            caps.can(capability) -> R.string.probe_works
+            probed -> R.string.probe_inactive
+            else -> R.string.probe_fails
+        }
+        ListItem(
+            headlineContent = { Text(capability.key) },
+            trailingContent = { Text(stringResource(result)) },
+        )
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { container.capabilities.reprobe() }, enabled = caps.ready) {
+            Text(stringResource(R.string.reprobe))
+        }
+        if (caps.canDumpBluetooth) {
+            OutlinedButton(onClick = {
+                container.eventLogger.log("ui", "bluetooth_dump", "user tapped Capture Bluetooth dump")
+                dumpSaver.launch(logFileName(System.currentTimeMillis()).removeSuffix(".log") + "-bluetooth.txt")
+            }) {
+                Text(stringResource(R.string.capture_bt_dump))
+            }
+        }
+    }
+}
+
+private fun shizukuAction(context: Context, container: AppContainer, state: BackendState) {
+    val pkg = ShizukuBackend.SHIZUKU_PACKAGE
+    when (state) {
+        BackendState.NotInstalled -> {
+            container.eventLogger.log("ui", "shizuku_install", "opening store page for $pkg")
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, "market://details?id=$pkg".toUri()))
+            } catch (_: ActivityNotFoundException) {
+                context.toast(R.string.no_store)
+            }
+        }
+        BackendState.NotRunning -> {
+            val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+            container.eventLogger.log("ui", "shizuku_start", if (launch != null) "opening the Shizuku app" else "failed: no launch intent for $pkg")
+            if (launch != null) context.startActivity(launch)
+        }
+        BackendState.NoPermission -> container.privileged.requestPermission()
+        is BackendState.Ready -> Unit
+    }
+}
+
+private suspend fun saveDump(context: Context, container: AppContainer, uri: Uri) {
+    val result = withContext(Dispatchers.IO) {
+        try {
+            val out = context.contentResolver.openOutputStream(uri) ?: error("no output stream")
+            out.use { container.privileged.dumpBluetooth(it) }
+        } catch (e: Exception) {
+            PrivResult.error("${e.javaClass.simpleName}: ${e.message}")
+        }
+    }
+    container.eventLogger.log("ui", "bluetooth_dump", "save: ${result.text}")
+    withContext(Dispatchers.Main) {
+        context.toast(if (result.ok) R.string.bt_dump_saved else R.string.bt_dump_failed)
+    }
 }

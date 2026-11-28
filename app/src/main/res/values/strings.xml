@@ -87,7 +87,22 @@
     <string name="settings_scan_fallback">Scan fallback</string>
     <string name="settings_scan_fallback_note">Scans for managed devices when presence events do not arrive. Uses more battery.</string>
     <string name="settings_privileges">Privileges</string>
-    <string name="shizuku_not_detected">Shizuku: not detected</string>
+    <string name="shizuku_not_installed">Shizuku: not installed</string>
+    <string name="shizuku_not_running">Shizuku: not running</string>
+    <string name="shizuku_no_permission">Shizuku: permission not granted</string>
+    <string name="shizuku_ready">Shizuku: ready (uid %1$d)</string>
+    <string name="shizuku_install">Install</string>
+    <string name="shizuku_start">Start</string>
+    <string name="shizuku_grant">Grant</string>
+    <string name="privileges_tier">Tier %1$d</string>
+    <string name="probe_none">not probed</string>
+    <string name="probe_works">works</string>
+    <string name="probe_inactive">works when ready</string>
+    <string name="probe_fails">does not work</string>
+    <string name="reprobe">Re-probe</string>
+    <string name="capture_bt_dump">Capture Bluetooth dump</string>
+    <string name="bt_dump_saved">Bluetooth dump saved</string>
+    <string name="bt_dump_failed">Could not save Bluetooth dump</string>
     <string name="settings_about">About</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_license" tools:ignore="TypographyOther">MIT License, Copyright (c) 2026 Ion Echo, LLC</string>
