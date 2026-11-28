@@ -36,6 +36,7 @@ fun DeviceInfoTab(
     val samplesFlow = remember(address) { dao.observeForDevice(address) }
     val samples by samplesFlow.collectAsState(emptyList())
     val latest = samples.lastOrNull()
+    val gattServices by container.gatt.services.collectAsState()
     val yes = stringResource(R.string.yes)
     val no = stringResource(R.string.no)
     fun Boolean.text() = if (this) yes else no
@@ -58,6 +59,7 @@ fun DeviceInfoTab(
             info.majorDeviceClass?.let { Field(R.string.field_major_class, "0x%04X".format(it)) }
             if (info.uuids.isNotEmpty()) Field(R.string.field_uuids, info.uuids.joinToString("\n"))
         }
+        gattServices[address]?.takeIf { it.isNotEmpty() }?.let { Field(R.string.field_gatt_services, it.joinToString("\n")) }
         if (managed != null) {
             Field(R.string.field_managed, managed.managed.text())
             Field(R.string.field_display_name, managed.displayName)

@@ -38,6 +38,7 @@
     <string name="field_class">Device class</string>
     <string name="field_major_class">Major device class</string>
     <string name="field_uuids">UUIDs</string>
+    <string name="field_gatt_services">GATT services</string>
     <string name="field_battery">Battery</string>
     <string name="field_battery_time">Battery reported</string>
     <string name="field_battery_source">Battery source</string>

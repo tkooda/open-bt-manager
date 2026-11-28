@@ -6,6 +6,7 @@ import com.ionecho.openbtmanager.core.bluetooth.BluetoothRepository
 import com.ionecho.openbtmanager.core.data.AppDatabase
 import com.ionecho.openbtmanager.core.data.GlobalSettings
 import com.ionecho.openbtmanager.core.data.SettingsRepository
+import com.ionecho.openbtmanager.feature.battery.BatteryMonitor
 import com.ionecho.openbtmanager.feature.diagnostics.BtEventCollector
 import com.ionecho.openbtmanager.feature.diagnostics.EventLogger
 import com.ionecho.openbtmanager.feature.reconnect.CompanionPresence
@@ -39,12 +40,23 @@ class AppContainer(context: Context) {
     val reconnectLog: (String, String, String?) -> Unit = { type, detail, address ->
         eventLogger.log(RECONNECT_CATEGORY, type, detail, address)
     }
+    val batteryLog: (String, String, String?) -> Unit = { type, detail, address ->
+        eventLogger.log(BatteryMonitor.CATEGORY, type, detail, address)
+    }
+    val battery = BatteryMonitor(
+        bluetooth = bluetooth,
+        devices = database.managedDeviceDao(),
+        samples = database.batterySampleDao(),
+        scope = appScope,
+        log = batteryLog,
+    )
+    val gatt = GattStrategy(context, reconnectLog, battery::onGattValue)
     val notifier = ReconnectNotifier(context, { settingsState.value.notificationsEnabled }, reconnectLog)
     val reconnect = ReconnectEngine(
         bluetooth = bluetooth,
         devices = database.managedDeviceDao(),
         chooser = StrategyChooser(
-            gatt = GattStrategy(context, reconnectLog),
+            gatt = gatt,
             notify = NotifyStrategy(context, notifier, reconnectLog),
         ),
         scope = appScope,
