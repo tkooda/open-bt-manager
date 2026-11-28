@@ -1,11 +1,14 @@
 package com.ionecho.openbtmanager
 
+import android.content.ComponentName
 import android.content.Context
+import android.service.quicksettings.TileService
 import com.ionecho.openbtmanager.core.bluetooth.AndroidBluetoothRepository
 import com.ionecho.openbtmanager.core.bluetooth.BluetoothRepository
 import com.ionecho.openbtmanager.core.data.AppDatabase
 import com.ionecho.openbtmanager.core.data.GlobalSettings
 import com.ionecho.openbtmanager.core.data.SettingsRepository
+import com.ionecho.openbtmanager.battery.LowestBatteryTileService
 import com.ionecho.openbtmanager.feature.battery.BatteryMonitor
 import com.ionecho.openbtmanager.feature.battery.BatteryNotifier
 import com.ionecho.openbtmanager.feature.diagnostics.BtEventCollector
@@ -53,6 +56,7 @@ class AppContainer(context: Context) {
         notifier = batteryNotifier,
         scope = appScope,
         log = batteryLog,
+        onSample = { TileService.requestListeningState(context, ComponentName(context, LowestBatteryTileService::class.java)) },
     )
     val gatt = GattStrategy(context, reconnectLog, battery::onGattValue)
     val notifier = ReconnectNotifier(context, { settingsState.value.notificationsEnabled }, reconnectLog)

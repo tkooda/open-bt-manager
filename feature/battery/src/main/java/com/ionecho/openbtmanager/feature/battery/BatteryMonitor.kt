@@ -26,6 +26,7 @@ class BatteryMonitor(
     private val notifier: BatteryNotifier,
     private val scope: CoroutineScope,
     private val log: (String, String, String?) -> Unit,
+    private val onSample: () -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val alerts = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -52,6 +53,7 @@ class BatteryMonitor(
         if (device?.managed != true) return@withLock
         samples.record(BatterySample(address, clock(), percent, source))
         log("battery_sample", "$percent% from $source", address)
+        onSample()
         val wasAlerted = address in alerted()
         val step = lowBatteryStep(wasAlerted, percent, device.batteryAlertPct)
         if (step.alerted != wasAlerted) {
