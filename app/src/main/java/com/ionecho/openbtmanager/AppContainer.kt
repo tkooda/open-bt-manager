@@ -2,6 +2,7 @@ package com.ionecho.openbtmanager
 
 import android.content.ComponentName
 import android.content.Context
+import androidx.compose.runtime.mutableStateMapOf
 import android.os.Build
 import android.service.quicksettings.TileService
 import com.ionecho.openbtmanager.core.bluetooth.AndroidBluetoothRepository
@@ -41,6 +42,9 @@ import kotlinx.coroutines.flow.stateIn
 /** Process-wide dependencies. */
 class AppContainer(context: Context) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Filter box text by screen key; kept while the app process lives. */
+    val filterTexts = mutableStateMapOf<String, String>()
     val database: AppDatabase = AppDatabase.build(context)
     val settings = SettingsRepository(context)
     val settingsState = settings.settings.stateIn(appScope, SharingStarted.Eagerly, GlobalSettings())

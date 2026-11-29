@@ -137,7 +137,7 @@ fun HomeScreen(
                 0 -> DevicesTab(container, permissions, onOpenDevice)
                 else -> {
                     val events = remember { container.database.eventDao().observeAll() }
-                    LogView(container, events)
+                    LogView(container, events, "logs")
                 }
             }
         }
@@ -152,7 +152,7 @@ private fun DevicesTab(container: AppContainer, permissions: PermissionState, on
     val connected by container.bluetooth.connectedAddresses.collectAsState()
     val managedFlow = remember { container.database.managedDeviceDao().observeAll() }
     val managed by managedFlow.collectAsState(emptyList())
-    var filter by remember { mutableStateOf("") }
+    val filter = container.filterTexts["devices"].orEmpty()
     val (allManaged, allOther) = deviceSections(bonded, managed)
     val managedRows = allManaged.filter { matchesFilter(it, filter) }
     val otherRows = allOther.filter { matchesFilter(it, filter) }
@@ -161,7 +161,7 @@ private fun DevicesTab(container: AppContainer, permissions: PermissionState, on
     Column(Modifier.fillMaxSize()) {
     OutlinedTextField(
         value = filter,
-        onValueChange = { filter = it },
+        onValueChange = { container.filterTexts["devices"] = it },
         placeholder = { Text(stringResource(R.string.filter)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),

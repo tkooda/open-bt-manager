@@ -60,14 +60,14 @@ import kotlinx.coroutines.withContext
 private data class LogLine(val id: Long, val text: String)
 
 /**
- * Live event log with a filter box, a transient clear and save to a file. The clear and the
- * filter live only while this view is shown.
+ * Live event log with a filter box, a transient clear and save to a file. The clear
+ * lives only while this view is shown.
  */
 @Composable
-fun LogView(container: AppContainer, events: Flow<List<EventEntry>>, modifier: Modifier = Modifier) {
+fun LogView(container: AppContainer, events: Flow<List<EventEntry>>, filterKey: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val entries by events.collectAsState(emptyList())
-    var filter by remember { mutableStateOf("") }
+    val filter = container.filterTexts[filterKey].orEmpty()
     var clearedThrough by remember { mutableLongStateOf(Long.MIN_VALUE) }
     val bonded by container.bluetooth.bondedDevices.collectAsState()
     val managedFlow = remember { container.database.managedDeviceDao().observeAll() }
@@ -91,7 +91,7 @@ fun LogView(container: AppContainer, events: Flow<List<EventEntry>>, modifier: M
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = filter,
-                onValueChange = { filter = it },
+                onValueChange = { container.filterTexts[filterKey] = it },
                 placeholder = { Text(stringResource(R.string.filter)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),

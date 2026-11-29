@@ -103,7 +103,7 @@ fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit, i
                 )
                 else -> {
                     val events = remember(address) { container.database.eventDao().observeForDevice(address) }
-                    LogView(container, events)
+                    LogView(container, events, "log:$address")
                 }
             }
         }
