@@ -31,13 +31,16 @@ import kotlinx.coroutines.launch
  */
 class DeviceKeeperService : Service() {
     private var watchJob: Job? = null
+    private var lastCount = 0
 
     private val container: AppContainer get() = (application as OpenBtManagerApp).container
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val count = intent?.getIntExtra(EXTRA_COUNT, 0) ?: 0
+        // The extra is only trusted for the first start; later commands (Reconnect all) carry none.
+        if (watchJob == null) lastCount = intent?.getIntExtra(EXTRA_COUNT, 0) ?: 0
+        val count = lastCount
         try {
             startForeground(
                 ReconnectNotifier.STATUS_NOTIFICATION_ID,
@@ -76,6 +79,7 @@ class DeviceKeeperService : Service() {
         ) { count, keepRunning -> if (keepRunning) count else 0 }
             .distinctUntilChanged()
             .collect { count ->
+                lastCount = count
                 if (count == 0) {
                     container.reconnectLog("keeper", "no watched or keep-alive devices, or keep running is off; stopping", null)
                     stopForeground(STOP_FOREGROUND_REMOVE)
