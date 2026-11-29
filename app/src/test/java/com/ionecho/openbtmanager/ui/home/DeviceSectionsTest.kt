@@ -33,4 +33,15 @@ class DeviceSectionsTest {
         assertEquals(Transport.CLASSIC, transportOf(DeviceType.CLASSIC))
         assertEquals(Transport.CLASSIC, transportOf(null))
     }
+
+    @Test
+    fun filterMatchesNameOrAddressIgnoringCase() {
+        val row = DeviceRowData("AA:BB:CC:01:02:03", "Game Pad")
+        assertEquals(true, matchesFilter(row, ""))
+        assertEquals(true, matchesFilter(row, "GAME p"))
+        assertEquals(true, matchesFilter(row, "bb:cc"))
+        assertEquals(true, matchesFilter(row, "aa:bb"))
+        assertEquals(false, matchesFilter(row, "mouse"))
+        assertEquals(false, matchesFilter(DeviceRowData("X", null), "pad"))
+    }
 }

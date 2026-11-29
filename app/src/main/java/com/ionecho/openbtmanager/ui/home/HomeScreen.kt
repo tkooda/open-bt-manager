@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
@@ -38,7 +39,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +77,13 @@ fun deviceSections(
     val managedSet = managedRows.map { it.address }.toSet()
     val others = bonded.filter { it.address !in managedSet }.map { DeviceRowData(it.address, it.label()) }
     return managedRows to others
+}
+
+/** True when the filter is blank or is a case-insensitive part of the row name or address. */
+fun matchesFilter(row: DeviceRowData, filter: String): Boolean {
+    val f = filter.trim()
+    return f.isEmpty() || row.address.contains(f, ignoreCase = true) ||
+        row.name?.contains(f, ignoreCase = true) == true
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -128,9 +138,20 @@ private fun DevicesTab(container: AppContainer, permissions: PermissionState, on
     val connected by container.bluetooth.connectedAddresses.collectAsState()
     val managedFlow = remember { container.database.managedDeviceDao().observeAll() }
     val managed by managedFlow.collectAsState(emptyList())
-    val (managedRows, otherRows) = deviceSections(bonded, managed)
+    var filter by remember { mutableStateOf("") }
+    val (allManaged, allOther) = deviceSections(bonded, managed)
+    val managedRows = allManaged.filter { matchesFilter(it, filter) }
+    val otherRows = allOther.filter { matchesFilter(it, filter) }
     val batteryDao = container.database.batterySampleDao()
 
+    Column(Modifier.fillMaxSize()) {
+    OutlinedTextField(
+        value = filter,
+        onValueChange = { filter = it },
+        placeholder = { Text(stringResource(R.string.filter)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+    )
     LazyColumn(Modifier.fillMaxSize()) {
         if (permissions.missing.isNotEmpty()) {
             item {
@@ -150,8 +171,13 @@ private fun DevicesTab(container: AppContainer, permissions: PermissionState, on
                 )
             }
         }
-        section(R.string.section_managed, managedRows, connected, batteryDao, onOpenDevice)
-        section(R.string.section_other, otherRows, connected, batteryDao, onOpenDevice)
+        if (filter.isBlank() || managedRows.isNotEmpty()) {
+            section(R.string.section_managed, managedRows, connected, batteryDao, onOpenDevice)
+        }
+        if (filter.isBlank() || otherRows.isNotEmpty()) {
+            section(R.string.section_other, otherRows, connected, batteryDao, onOpenDevice)
+        }
+    }
     }
 }
 
