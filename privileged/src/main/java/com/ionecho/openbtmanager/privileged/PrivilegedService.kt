@@ -51,18 +51,9 @@ class PrivilegedService @JvmOverloads constructor(private val packageContext: Co
         describe(e)
     }
     private val context: Context? by lazy { shellContext() ?: packageContext }
-    private val adapter: BluetoothAdapter? by lazy {
-        // BluetoothManager reads the AttributionSource of the ContextImpl behind any wrapper,
-        // so the adapter is built from the wrapper's AttributionSource directly (hidden API,
-        // Android 12+). Profile proxies and remote devices take the adapter's source.
-        val ctx = context ?: return@lazy null
-        try {
-            BluetoothAdapter::class.java.getMethod("createAdapter", AttributionSource::class.java)
-                .invoke(null, ctx.attributionSource) as BluetoothAdapter?
-        } catch (_: ReflectiveOperationException) {
-            null
-        } ?: ctx.getSystemService(BluetoothManager::class.java)?.adapter
-    }
+    // Set once a creation path succeeds; a failed attempt is retried on the next use.
+    @Volatile private var adapterOrNull: BluetoothAdapter? = null
+    private val mainline: String by lazy { initMainline() }
     private val proxies = ConcurrentHashMap<Int, BluetoothProfile>()
     private val grabs = ConcurrentHashMap<String, Grab>()
     private val evdev: String by lazy {
@@ -315,12 +306,12 @@ class PrivilegedService @JvmOverloads constructor(private val packageContext: Co
 
     /** A bonded device when there is one; the call only needs a device object. */
     private fun sampleDevice(): BluetoothDevice {
-        val a = adapter ?: error("no Bluetooth adapter")
+        val a = adapter()
         return a.bondedDevices?.firstOrNull() ?: a.getRemoteDevice("00:00:00:00:00:00")
     }
 
     private fun device(address: String): BluetoothDevice {
-        val a = adapter ?: error("no Bluetooth adapter")
+        val a = adapter()
         return a.getRemoteDevice(address)
     }
 
@@ -343,7 +334,7 @@ class PrivilegedService @JvmOverloads constructor(private val packageContext: Co
      */
     private fun proxy(profile: Int): BluetoothProfile {
         proxies[profile]?.let { return it }
-        val a = adapter ?: error("no Bluetooth adapter")
+        val a = adapter()
         val ctx = context ?: error("no context")
         val latch = CountDownLatch(1)
         var got: BluetoothProfile? = null
@@ -361,6 +352,79 @@ class PrivilegedService @JvmOverloads constructor(private val packageContext: Co
         if (!a.getProfileProxy(ctx, listener, profile)) error("getProfileProxy(${profileName(profile)}) returned false")
         if (!latch.await(PROXY_TIMEOUT_S, TimeUnit.SECONDS)) error("no ${profileName(profile)} proxy after ${PROXY_TIMEOUT_S}s")
         return got ?: error("${profileName(profile)} proxy is null")
+    }
+
+    /**
+     * The adapter is built from the wrapper's AttributionSource directly, since BluetoothManager
+     * reads the AttributionSource of the ContextImpl behind any wrapper (hidden API, Android 12+).
+     * Profile proxies and remote devices take the adapter's source. On Android 13+ createAdapter
+     * needs the BluetoothServiceManager that ActivityThread.initializeMainlineModules sets in app
+     * processes; app_process does not run it, so it is run here first.
+     */
+    @Synchronized
+    private fun adapter(): BluetoothAdapter {
+        adapterOrNull?.let { return it }
+        val tried = mutableListOf("mainline $mainline")
+        val ctx = context ?: error("no Bluetooth adapter: no context (${tried.joinToString("; ")})")
+        val source = ctx.attributionSource
+        val a = attempt(tried, "createAdapter") {
+            BluetoothAdapter::class.java.getMethod("createAdapter", AttributionSource::class.java)
+                .invoke(null, source) as BluetoothAdapter?
+        } ?: attempt(tried, "BluetoothManager") {
+            ctx.getSystemService(BluetoothManager::class.java)?.adapter
+        } ?: attempt(tried, "constructor") {
+            // BluetoothAdapter(IBluetoothManager, AttributionSource), package-private (12-16).
+            val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
+                .invoke(null, BLUETOOTH_MANAGER_SERVICE) as IBinder? ?: error("no $BLUETOOTH_MANAGER_SERVICE binder")
+            val manager = Class.forName("android.bluetooth.IBluetoothManager\$Stub")
+                .getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+            val ctor = BluetoothAdapter::class.java.getDeclaredConstructor(
+                Class.forName("android.bluetooth.IBluetoothManager"), AttributionSource::class.java,
+            )
+            ctor.isAccessible = true
+            ctor.newInstance(manager, source)
+        }
+        val made = a ?: error("no Bluetooth adapter (${tried.joinToString("; ")})")
+        adapterOrNull = made
+        return made
+    }
+
+    /** Runs one creation path; records a null result or the error in [tried]. */
+    private inline fun attempt(tried: MutableList<String>, name: String, block: () -> BluetoothAdapter?): BluetoothAdapter? =
+        try {
+            block().also { if (it == null) tried += "$name null" }
+        } catch (e: Throwable) {
+            tried += "$name ${describe(if (e is InvocationTargetException) e.targetException ?: e else e)}"
+            null
+        }
+
+    /**
+     * Sets BluetoothFrameworkInitializer's service manager (Android 13+) if no one has, through
+     * ActivityThread.initializeMainlineModules, or directly when that stops early. Returns what
+     * happened, for the error text.
+     */
+    private fun initMainline(): String {
+        val init = try {
+            Class.forName("android.bluetooth.BluetoothFrameworkInitializer")
+        } catch (_: ClassNotFoundException) {
+            return "not needed"
+        }
+        fun isSet() = init.getMethod("getBluetoothServiceManager").invoke(null) != null
+        return try {
+            if (isSet()) return "already set"
+            val result = try {
+                Class.forName("android.app.ActivityThread").getMethod("initializeMainlineModules").invoke(null)
+                "initializeMainlineModules ok"
+            } catch (e: Throwable) {
+                "initializeMainlineModules ${describe(if (e is InvocationTargetException) e.targetException ?: e else e)}"
+            }
+            if (isSet()) return result
+            val managerClass = Class.forName("android.os.BluetoothServiceManager")
+            init.getMethod("setBluetoothServiceManager", managerClass).invoke(null, managerClass.getConstructor().newInstance())
+            "$result, set directly"
+        } catch (e: Throwable) {
+            "error ${describe(if (e is InvocationTargetException) e.targetException ?: e else e)}"
+        }
     }
 
     /**
@@ -421,6 +485,7 @@ class PrivilegedService @JvmOverloads constructor(private val packageContext: Co
     private companion object {
         const val SHELL_PACKAGE = "com.android.shell"
         const val ROOT_PACKAGE = "root"
+        const val BLUETOOTH_MANAGER_SERVICE = "bluetooth_manager"
         const val PROXY_TIMEOUT_S = 5L
         const val INPUT_DIR = "/dev/input"
         val EVENT_NODE = Regex("/dev/input/event[0-9]+")
