@@ -61,6 +61,8 @@ class ReconnectEngine(
     private val log: (String, String, String?) -> Unit,
     /** Called when the backoff ran out without a link. */
     private val onGiveUp: (ManagedDevice) -> Unit = {},
+    /** Called with the address when a device becomes connected. */
+    private val onConnected: (String) -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
     private val backoffMs: List<Long> = BACKOFF_MS,
 ) {
@@ -69,6 +71,13 @@ class ReconnectEngine(
 
     /** Follows ACL disconnects and adapter state. */
     fun start(): Job = scope.launch {
+        launch {
+            var known = emptySet<String>()
+            bluetooth.connectedAddresses.collect { now ->
+                (now - known).forEach(onConnected)
+                known = now
+            }
+        }
         bluetooth.events.collect { event ->
             when (event) {
                 is BtEvent.AclDisconnected -> handle(Trigger.ACL_DISCONNECTED, event.address, null, false, quietIfUnmanaged = true)

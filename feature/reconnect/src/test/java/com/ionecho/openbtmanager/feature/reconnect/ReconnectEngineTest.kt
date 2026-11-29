@@ -42,6 +42,7 @@ class ReconnectEngineTest {
         val gatt = FakeStrategy("gatt", clock)
         val notify = FakeStrategy("notify", clock)
         val gaveUp = mutableListOf<String>()
+        val connected = mutableListOf<String>()
         val logs = mutableListOf<String>()
         val engine = ReconnectEngine(
             bluetooth = bt,
@@ -50,6 +51,7 @@ class ReconnectEngineTest {
             scope = scope.backgroundScope,
             log = { type, detail, _ -> logs += "$type: $detail" },
             onGiveUp = { gaveUp += it.address },
+            onConnected = { connected += it },
             clock = clock,
         )
     }
@@ -69,6 +71,18 @@ class ReconnectEngineTest {
         assertEquals(listOf(0L to 1, 2_000L to 2, 7_000L to 3, 22_000L to 4), h.gatt.attempts)
         assertEquals(listOf(ADDR), h.gaveUp)
         assertTrue(h.logs.any { it.startsWith("give_up") })
+    }
+
+    @Test
+    fun reportsDeviceWhenItConnects() = runTest {
+        val h = Harness(this)
+        h.engine.start()
+        settle()
+        h.bt.connectedAddresses.value = setOf(ADDR)
+        settle()
+        h.bt.connectedAddresses.value = setOf(ADDR, "11:22:33:44:55:66")
+        settle()
+        assertEquals(listOf(ADDR, "11:22:33:44:55:66"), h.connected)
     }
 
     @Test

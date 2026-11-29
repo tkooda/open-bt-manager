@@ -69,6 +69,12 @@ class ReconnectNotifier(
         manager?.cancel(nearbyId(address))
     }
 
+    /** Removes the reconnect notifications of a device that is now connected. */
+    fun cancelReconnect(address: String) {
+        manager?.cancel(nearbyId(address))
+        manager?.cancel(failureId(address))
+    }
+
     /** "Could not reconnect Name"; opens the device screen on its Log tab. */
     fun failure(device: ManagedDevice): Boolean {
         val n = Notification.Builder(context, CHANNEL_FAILURE)

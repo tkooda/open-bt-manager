@@ -99,6 +99,7 @@ class AppContainer(context: Context) {
         scope = appScope,
         log = reconnectLog,
         onGiveUp = { notifier.failure(it) },
+        onConnected = notifier::cancelReconnect,
     )
     val keepAlive = KeepAliveController(
         devices = database.managedDeviceDao().observeAll(),
