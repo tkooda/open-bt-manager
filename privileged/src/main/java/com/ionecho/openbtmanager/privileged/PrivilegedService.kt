@@ -5,7 +5,9 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.content.AttributionSource
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
@@ -50,7 +52,16 @@ class PrivilegedService @JvmOverloads constructor(private val packageContext: Co
     }
     private val context: Context? by lazy { shellContext() ?: packageContext }
     private val adapter: BluetoothAdapter? by lazy {
-        context?.getSystemService(BluetoothManager::class.java)?.adapter
+        // BluetoothManager reads the AttributionSource of the ContextImpl behind any wrapper,
+        // so the adapter is built from the wrapper's AttributionSource directly (hidden API,
+        // Android 12+). Profile proxies and remote devices take the adapter's source.
+        val ctx = context ?: return@lazy null
+        try {
+            BluetoothAdapter::class.java.getMethod("createAdapter", AttributionSource::class.java)
+                .invoke(null, ctx.attributionSource) as BluetoothAdapter?
+        } catch (_: ReflectiveOperationException) {
+            null
+        } ?: ctx.getSystemService(BluetoothManager::class.java)?.adapter
     }
     private val proxies = ConcurrentHashMap<Int, BluetoothProfile>()
     private val grabs = ConcurrentHashMap<String, Grab>()
@@ -369,14 +380,30 @@ class PrivilegedService @JvmOverloads constructor(private val packageContext: Co
         return manager to "InputManager"
     }
 
-    /** ActivityThread.getSystemContext().createPackageContext("com.android.shell"). */
+    /**
+     * ActivityThread.getSystemContext().createPackageContext("com.android.shell"), wrapped so
+     * its op package and AttributionSource name this uid's package. The package context keeps
+     * the system context's op package ("android"), which app ops reject for uid 2000.
+     */
     private fun shellContext(): Context? = try {
         val at = Class.forName("android.app.ActivityThread")
         val thread = at.getMethod("currentActivityThread").invoke(null) ?: at.getMethod("systemMain").invoke(null)
         val system = at.getMethod("getSystemContext").invoke(thread) as Context
-        system.createPackageContext(SHELL_PACKAGE, 0)
+        ShellContext(system.createPackageContext(SHELL_PACKAGE, 0))
     } catch (_: Throwable) {
         null
+    }
+
+    private class ShellContext(base: Context) : ContextWrapper(base) {
+        // App ops resolve uid 0 and 2000 to these package names.
+        private val opPackage = if (Process.myUid() == 0) ROOT_PACKAGE else SHELL_PACKAGE
+
+        override fun getPackageName(): String = SHELL_PACKAGE
+
+        override fun getOpPackageName(): String = opPackage
+
+        override fun getAttributionSource(): AttributionSource =
+            AttributionSource.Builder(Process.myUid()).setPackageName(opPackage).build()
     }
 
     private inline fun call(block: () -> String): String = try {
@@ -393,6 +420,7 @@ class PrivilegedService @JvmOverloads constructor(private val packageContext: Co
 
     private companion object {
         const val SHELL_PACKAGE = "com.android.shell"
+        const val ROOT_PACKAGE = "root"
         const val PROXY_TIMEOUT_S = 5L
         const val INPUT_DIR = "/dev/input"
         val EVENT_NODE = Regex("/dev/input/event[0-9]+")
