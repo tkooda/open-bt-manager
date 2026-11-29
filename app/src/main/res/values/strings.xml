@@ -74,6 +74,7 @@
     <string name="keep_alive">Keep-alive</string>
     <string name="keep_alive_note">Keeps the link from going idle. Uses more battery on both devices.</string>
     <string name="battery_alert">Battery alert at %1$d%%</string>
+    <string name="battery_alert_off">Battery alert Off</string>
 
     <string name="remap_service_label">Open Bluetooth Manager buttons</string>
     <string name="remap_service_summary">Changes what the buttons on your managed Bluetooth devices do.</string>

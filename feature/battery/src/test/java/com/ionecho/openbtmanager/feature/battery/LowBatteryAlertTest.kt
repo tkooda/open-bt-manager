@@ -1,5 +1,7 @@
 package com.ionecho.openbtmanager.feature.battery
 
+import com.ionecho.openbtmanager.core.data.ManagedDevice
+import com.ionecho.openbtmanager.core.data.Transport
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -39,5 +41,12 @@ class LowBatteryAlertTest {
     @Test
     fun zeroThresholdNeverFires() {
         assertEquals(emptyList<Int>(), run(listOf(10, 0), threshold = 0))
+    }
+
+    @Test
+    fun newDevicesHaveTheAlertOff() {
+        val device = ManagedDevice("AA:BB:CC:DD:EE:FF", displayName = "Pad", transport = Transport.LE)
+        assertEquals(0, device.batteryAlertPct)
+        assertEquals(emptyList<Int>(), run(listOf(50, 5, 1), threshold = device.batteryAlertPct))
     }
 }

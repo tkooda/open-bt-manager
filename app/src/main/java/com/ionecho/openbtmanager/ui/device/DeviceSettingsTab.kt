@@ -146,13 +146,17 @@ fun DeviceSettingsTab(
             val slider = remember(shown.batteryAlertPct) {
                 SliderState(shown.batteryAlertPct.toFloat(), 19, 0f..100f)
             }
-            SectionHeader(stringResource(R.string.battery_alert, slider.value.roundToInt()))
+            SectionHeader(
+                slider.value.roundToInt().let { pct ->
+                    if (pct == 0) stringResource(R.string.battery_alert_off) else stringResource(R.string.battery_alert, pct)
+                },
+            )
             Slider(
                 state = slider,
                 onValueChange = { slider.value = it },
                 onValueChangeFinished = {
                     val value = slider.value.roundToInt()
-                    update("battery_alert", "$value%") { it.copy(batteryAlertPct = value) }
+                    update("battery_alert", if (value == 0) "off" else "$value%") { it.copy(batteryAlertPct = value) }
                 },
                 enabled = isManaged,
                 modifier = Modifier.padding(horizontal = 16.dp),

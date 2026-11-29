@@ -94,7 +94,10 @@ fun DeviceInfoTab(
             Field(R.string.field_transport, managed.transport.name)
             Field(R.string.field_reconnect_mode, managed.reconnectMode.name)
             Field(R.string.field_keep_alive, managed.keepAlive.text())
-            Field(R.string.field_battery_alert, stringResource(R.string.battery_pct, managed.batteryAlertPct))
+            Field(
+                R.string.field_battery_alert,
+                if (managed.batteryAlertPct == 0) stringResource(R.string.mode_off) else stringResource(R.string.battery_pct, managed.batteryAlertPct),
+            )
             managed.cdmAssociationId?.let { Field(R.string.field_cdm_association, it.toString()) }
             managed.inputDeviceName?.let { Field(R.string.field_input_device, it) }
             managed.vendorId?.let { Field(R.string.field_vendor_id, "0x%04X".format(it)) }

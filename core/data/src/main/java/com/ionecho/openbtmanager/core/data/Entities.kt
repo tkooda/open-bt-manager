@@ -22,7 +22,8 @@ data class ManagedDevice(
     val managed: Boolean = true,
     val reconnectMode: ReconnectMode = ReconnectMode.NOTIFY,
     val keepAlive: Boolean = false,
-    val batteryAlertPct: Int = 20,
+    /** Low battery alert threshold in percent; 0 means Off. */
+    val batteryAlertPct: Int = 0,
     val cdmAssociationId: Int? = null,
     val inputDeviceName: String? = null,
     val vendorId: Int? = null,
