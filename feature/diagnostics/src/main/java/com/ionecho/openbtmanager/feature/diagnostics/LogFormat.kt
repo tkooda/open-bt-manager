@@ -8,10 +8,14 @@ import java.time.format.DateTimeFormatter
 private val LINE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
 private val FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
 
-/** "yyyy-MM-dd HH:mm:ss.SSS [category] type address detail"; a missing address is "-". */
-fun formatLogLine(entry: EventEntry, zone: ZoneId = ZoneId.systemDefault()): String {
+/**
+ * "yyyy-MM-dd HH:mm:ss.SSS [category] type address detail"; a missing address is "-".
+ * A non-null [deviceLabel] is shown before the address.
+ */
+fun formatLogLine(entry: EventEntry, zone: ZoneId = ZoneId.systemDefault(), deviceLabel: String? = null): String {
     val time = LINE_TIME.format(Instant.ofEpochMilli(entry.timestamp).atZone(zone))
-    return "$time [${entry.category}] ${entry.type} ${entry.deviceAddress ?: "-"} ${entry.detail}".trimEnd()
+    val device = entry.deviceAddress?.let { if (deviceLabel.isNullOrEmpty()) it else "$deviceLabel $it" } ?: "-"
+    return "$time [${entry.category}] ${entry.type} $device ${entry.detail}".trimEnd()
 }
 
 /** Default file name for a saved log: open-bt-manager-YYYYMMDDHHMMSS.log. */

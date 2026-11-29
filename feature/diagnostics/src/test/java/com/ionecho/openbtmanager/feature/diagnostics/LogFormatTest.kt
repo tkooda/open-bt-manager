@@ -19,6 +19,19 @@ class LogFormatTest {
     }
 
     @Test
+    fun showsDeviceLabelBeforeAddress() {
+        val e = EventEntry(timestamp = time, deviceAddress = "AA:BB:CC:DD:EE:FF", category = "bluetooth", type = "acl_connected", detail = "ok")
+        assertEquals(
+            "2026-03-04 05:06:07.089 [bluetooth] acl_connected Mine (Pad) AA:BB:CC:DD:EE:FF ok",
+            formatLogLine(e, ZoneOffset.UTC, "Mine (Pad)"),
+        )
+        assertEquals(
+            "2026-03-04 05:06:07.089 [bluetooth] acl_connected AA:BB:CC:DD:EE:FF ok",
+            formatLogLine(e, ZoneOffset.UTC, null),
+        )
+    }
+
+    @Test
     fun formatsLineWithoutAddressOrDetail() {
         val e = EventEntry(timestamp = time, category = "ui", type = "start", detail = "")
         assertEquals("2026-03-04 05:06:07.089 [ui] start -", formatLogLine(e, ZoneOffset.UTC))

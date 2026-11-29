@@ -80,6 +80,12 @@ fun deviceSections(
         others.sortedBy { it.name?.lowercase() ?: "" }
 }
 
+/** Display string per address, as shown in the device list; devices without a name are left out. */
+fun deviceLabels(bonded: List<BtDeviceInfo>, managed: List<ManagedDevice>): Map<String, String> {
+    val (managedRows, otherRows) = deviceSections(bonded, managed)
+    return (managedRows + otherRows).mapNotNull { row -> row.name?.let { row.address to it } }.toMap()
+}
+
 /** "Alias (Name)", or just one string when the alias is empty or equals the name. */
 fun aliasAndName(info: BtDeviceInfo): String? {
     val alias = info.alias?.takeIf { it.isNotEmpty() }

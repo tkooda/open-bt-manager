@@ -48,6 +48,7 @@ import com.ionecho.openbtmanager.feature.diagnostics.LogTone
 import com.ionecho.openbtmanager.feature.diagnostics.classifyLogTokens
 import com.ionecho.openbtmanager.feature.diagnostics.formatLogLine
 import com.ionecho.openbtmanager.feature.diagnostics.logFileName
+import com.ionecho.openbtmanager.ui.home.deviceLabels
 import com.ionecho.openbtmanager.ui.theme.successColor
 import com.ionecho.openbtmanager.ui.theme.warningColor
 import com.ionecho.openbtmanager.ui.toast
@@ -68,7 +69,13 @@ fun LogView(container: AppContainer, events: Flow<List<EventEntry>>, modifier: M
     val entries by events.collectAsState(emptyList())
     var filter by remember { mutableStateOf("") }
     var clearedThrough by remember { mutableLongStateOf(Long.MIN_VALUE) }
-    val all = remember(entries) { entries.map { LogLine(it.id, formatLogLine(it)) } }
+    val bonded by container.bluetooth.bondedDevices.collectAsState()
+    val managedFlow = remember { container.database.managedDeviceDao().observeAll() }
+    val managed by managedFlow.collectAsState(emptyList())
+    val labels = remember(bonded, managed) { deviceLabels(bonded, managed) }
+    val all = remember(entries, labels) {
+        entries.map { LogLine(it.id, formatLogLine(it, deviceLabel = it.deviceAddress?.let(labels::get))) }
+    }
     val shown = remember(all, filter, clearedThrough) {
         all.filter { it.id > clearedThrough && (filter.isEmpty() || it.text.contains(filter, ignoreCase = true)) }
     }

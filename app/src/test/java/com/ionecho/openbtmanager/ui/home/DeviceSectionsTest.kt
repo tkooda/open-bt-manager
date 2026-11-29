@@ -71,4 +71,26 @@ class DeviceSectionsTest {
         assertEquals(false, matchesFilter(row, "mouse"))
         assertEquals(false, matchesFilter(DeviceRowData("X", null), "pad"))
     }
+
+    @Test
+    fun filterMatchesNameAliasAndAddressOfListRow() {
+        val (managed, _) = deviceSections(
+            bonded = listOf(bonded("AA:BB:CC:01:02:03", "Pad", alias = "Mine")),
+            managed = listOf(ManagedDevice("AA:BB:CC:01:02:03", "Pad", Transport.LE)),
+        )
+        val row = managed.single()
+        assertEquals(true, matchesFilter(row, "pad"))
+        assertEquals(true, matchesFilter(row, "mine"))
+        assertEquals(true, matchesFilter(row, "cc:01"))
+        assertEquals(false, matchesFilter(row, "mouse"))
+    }
+
+    @Test
+    fun labelsCoverManagedAndOtherDevicesOnly() {
+        val labels = deviceLabels(
+            bonded = listOf(bonded("A", "Pad", alias = "Mine"), bonded("B", "Mouse"), bonded("C", null)),
+            managed = listOf(ManagedDevice("D", "Gone", Transport.CLASSIC)),
+        )
+        assertEquals(mapOf("A" to "Mine (Pad)", "B" to "Mouse", "D" to "Gone"), labels)
+    }
 }
