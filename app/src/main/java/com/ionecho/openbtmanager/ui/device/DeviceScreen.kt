@@ -98,6 +98,7 @@ fun DeviceScreen(container: AppContainer, address: String, onBack: () -> Unit, i
                 1 -> DeviceSettingsTab(
                     container, address, info, managed,
                     autoReconnectAvailable = transport != Transport.CLASSIC || capableProfiles(info, caps).isNotEmpty(),
+                    privilegedReady = caps.ready,
                     onAddButton = { capturing = true },
                 )
                 else -> {

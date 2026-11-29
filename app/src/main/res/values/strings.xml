@@ -70,6 +70,7 @@
     <string name="mode_off">Off</string>
     <string name="mode_off_note">Does nothing.</string>
     <string name="needs_shizuku">Needs Shizuku</string>
+    <string name="not_available_shizuku">Not available with Shizuku</string>
     <string name="no_store">No app store found</string>
     <string name="keep_alive">Keep-alive</string>
     <string name="keep_alive_off">Keep-alive Off</string>

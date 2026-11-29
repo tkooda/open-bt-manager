@@ -60,6 +60,7 @@ fun DeviceSettingsTab(
     info: BtDeviceInfo?,
     managed: ManagedDevice?,
     autoReconnectAvailable: Boolean,
+    privilegedReady: Boolean,
     onAddButton: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -119,7 +120,11 @@ fun DeviceSettingsTab(
                     selected = shown.reconnectMode == ReconnectMode.AUTO,
                     enabled = isManaged && autoReconnectAvailable,
                     onSelect = { update("reconnect_mode", "auto") { it.copy(reconnectMode = ReconnectMode.AUTO) } },
-                    chip = if (autoReconnectAvailable) null else ({ ShizukuChip(context) }),
+                    chip = when {
+                        autoReconnectAvailable -> null
+                        privilegedReady -> ({ UnavailableChip() })
+                        else -> ({ ShizukuChip(context) })
+                    },
                 )
                 ModeRow(
                     title = stringResource(R.string.mode_notify),
@@ -216,6 +221,11 @@ private fun ModeRow(
     ) {
         Text(title)
     }
+}
+
+@Composable
+private fun UnavailableChip() {
+    AssistChip(onClick = {}, enabled = false, label = { Text(stringResource(R.string.not_available_shizuku)) })
 }
 
 @Composable
