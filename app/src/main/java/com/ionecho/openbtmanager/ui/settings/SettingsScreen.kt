@@ -13,10 +13,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -163,6 +167,7 @@ fun PrivilegesSection(container: AppContainer) {
     val state by container.privileged.state.collectAsState()
     val caps by container.capabilities.capabilities.collectAsState()
     var wirelessDebugging by remember { mutableStateOf(false) }
+    var reprobing by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         container.privileged.refresh()
         wirelessDebugging = Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
@@ -212,7 +217,21 @@ fun PrivilegesSection(container: AppContainer) {
         )
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { container.capabilities.reprobe() }, enabled = caps.ready) {
+        OutlinedButton(onClick = {
+            reprobing = true
+            val job = container.capabilities.reprobe()
+            container.appScope.launch {
+                job.join()
+                withContext(Dispatchers.Main) {
+                    reprobing = false
+                    context.toast(R.string.checks_done)
+                }
+            }
+        }, enabled = caps.ready && !reprobing) {
+            if (reprobing) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+            }
             Text(stringResource(R.string.reprobe))
         }
         if (caps.canDumpBluetooth) {

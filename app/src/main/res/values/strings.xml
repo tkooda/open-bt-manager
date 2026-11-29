@@ -142,6 +142,7 @@
     <string name="probe_inactive">works when ready</string>
     <string name="probe_fails">does not work</string>
     <string name="reprobe">Re-probe</string>
+    <string name="checks_done">Checks done</string>
     <string name="capture_bt_dump">Capture Bluetooth dump</string>
     <string name="bt_dump_saved">Bluetooth dump saved</string>
     <string name="bt_dump_failed">Could not save Bluetooth dump</string>
