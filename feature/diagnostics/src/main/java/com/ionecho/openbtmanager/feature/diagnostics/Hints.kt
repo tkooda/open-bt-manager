@@ -49,7 +49,7 @@ fun hints(input: HintInput): List<Hint> = buildList {
     if (input.events.lastOrNull { it.type == GATT_BATTERY }?.detail?.contains(BATTERY_UNAVAILABLE) == true) {
         add(Hint(HINT_NO_BATTERY, "This device does not send battery updates over BLE."))
     }
-    if (m != null && !m.keepAlive) {
+    if (m != null && m.keepAlive == 0) {
         idleDropMs(input.events)?.let { ms ->
             add(Hint(HINT_IDLE_DROP, "Disconnects after about ${(ms + 500) / 1000} s idle. Try turning on keep-alive."))
         }

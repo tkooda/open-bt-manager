@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HintsTest {
-    private fun device(transport: Transport, mode: ReconnectMode = ReconnectMode.NOTIFY, keepAlive: Boolean = false, input: String? = null) =
+    private fun device(transport: Transport, mode: ReconnectMode = ReconnectMode.NOTIFY, keepAlive: Int = 0, input: String? = null) =
         ManagedDevice(ADDR, displayName = "Pad", transport = transport, reconnectMode = mode, keepAlive = keepAlive, inputDeviceName = input)
 
     private fun input(
@@ -102,7 +102,7 @@ class HintsTest {
         val hint = hints(input(events = events)).single()
         assertEquals(HINT_IDLE_DROP, hint.id)
         assertEquals("Disconnects after about 120 s idle. Try turning on keep-alive.", hint.text)
-        assertTrue(ids(input(managed = device(Transport.LE, keepAlive = true), events = events)).isEmpty())
+        assertTrue(ids(input(managed = device(Transport.LE, keepAlive = 5), events = events)).isEmpty())
         assertTrue(ids(input(managed = null, events = events)).isEmpty())
     }
 

@@ -21,7 +21,8 @@ data class ManagedDevice(
     val transport: Transport,
     val managed: Boolean = true,
     val reconnectMode: ReconnectMode = ReconnectMode.NOTIFY,
-    val keepAlive: Boolean = false,
+    /** Keep-alive interval in minutes; 0 means Off. */
+    val keepAlive: Int = 0,
     /** Low battery alert threshold in percent; 0 means Off. */
     val batteryAlertPct: Int = 0,
     val cdmAssociationId: Int? = null,

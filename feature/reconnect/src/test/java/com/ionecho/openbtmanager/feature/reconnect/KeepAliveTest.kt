@@ -6,6 +6,7 @@ import com.ionecho.openbtmanager.core.data.ManagedDevice
 import com.ionecho.openbtmanager.core.data.ReconnectMode
 import com.ionecho.openbtmanager.core.data.Transport
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -29,7 +30,7 @@ class KeepAliveTest {
     private fun device(
         transport: Transport = Transport.LE,
         mode: ReconnectMode = ReconnectMode.NOTIFY,
-        keepAlive: Boolean = true,
+        keepAlive: Int = 5,
         managed: Boolean = true,
         manualAt: Long? = null,
     ) = ManagedDevice(
@@ -62,10 +63,42 @@ class KeepAliveTest {
 
         connected.value = setOf(ADDR)
         runCurrent()
-        devices.value = listOf(device(mode = ReconnectMode.AUTO, keepAlive = false))
+        devices.value = listOf(device(mode = ReconnectMode.AUTO, keepAlive = 0))
         runCurrent()
         assertEquals(ADDR to false, ended.last())
         assertTrue(logs.last().endsWith("keep-alive off"))
+    }
+
+    @Test
+    fun holdsAgainEveryIntervalAndNeverWhenOff() = runTest {
+        val devices = MutableStateFlow(listOf(device(keepAlive = 5)))
+        val connected = MutableStateFlow(setOf(ADDR))
+        val tick = MutableSharedFlow<Unit>(replay = 1).also { it.tryEmit(Unit) }
+        var now = 0L
+        var holds = 0
+        KeepAliveController(
+            devices, connected, backgroundScope, { _, _, _ -> },
+            hold = { holds++ }, unhold = { _, _ -> }, clock = { now }, tick = tick,
+        ).start()
+        runCurrent()
+        assertEquals(1, holds)
+
+        now = 4 * 60_000L
+        tick.tryEmit(Unit)
+        runCurrent()
+        assertEquals(1, holds)
+
+        now = 5 * 60_000L
+        tick.tryEmit(Unit)
+        runCurrent()
+        assertEquals(2, holds)
+
+        devices.value = listOf(device(keepAlive = 0))
+        runCurrent()
+        now = 60 * 60_000L
+        tick.tryEmit(Unit)
+        runCurrent()
+        assertEquals(2, holds)
     }
 
     @Test
@@ -74,6 +107,7 @@ class KeepAliveTest {
         assertTrue(holdsLink(device(transport = Transport.DUAL), 0))
         assertEquals(false, holdsLink(device(transport = Transport.CLASSIC), 0))
         assertEquals(false, holdsLink(device(managed = false), 0))
+        assertEquals(false, holdsLink(device(keepAlive = 0), 0))
         assertEquals(false, holdsLink(device(manualAt = 1_000), 2_000))
         assertTrue(holdsLink(device(manualAt = 1_000), 1_000 + ReconnectEngine.HOLD_MS))
     }
@@ -86,7 +120,7 @@ class KeepAliveTest {
         val chooser = StrategyChooser(gatt, notify, privileged) { true }
         val classic = device(transport = Transport.CLASSIC)
         assertSame(privileged, chooser.choose(classic, Trigger.ACL_DISCONNECTED, false).strategy)
-        assertNull(chooser.choose(classic.copy(keepAlive = false), Trigger.ACL_DISCONNECTED, false).strategy)
+        assertNull(chooser.choose(classic.copy(keepAlive = 0), Trigger.ACL_DISCONNECTED, false).strategy)
         assertNull(chooser.choose(classic, Trigger.BOOT, false).strategy)
     }
 

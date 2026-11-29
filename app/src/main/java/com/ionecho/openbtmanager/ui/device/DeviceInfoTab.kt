@@ -93,7 +93,7 @@ fun DeviceInfoTab(
             Field(R.string.field_display_name, managed.displayName)
             Field(R.string.field_transport, managed.transport.name)
             Field(R.string.field_reconnect_mode, managed.reconnectMode.name)
-            Field(R.string.field_keep_alive, managed.keepAlive.text())
+            Field(R.string.field_keep_alive, if (managed.keepAlive == 0) stringResource(R.string.mode_off) else stringResource(R.string.keep_alive_every, managed.keepAlive))
             Field(
                 R.string.field_battery_alert,
                 if (managed.batteryAlertPct == 0) stringResource(R.string.mode_off) else stringResource(R.string.battery_pct, managed.batteryAlertPct),

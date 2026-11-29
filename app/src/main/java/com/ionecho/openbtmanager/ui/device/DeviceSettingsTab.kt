@@ -18,6 +18,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
@@ -34,10 +35,10 @@ import com.ionecho.openbtmanager.R
 import com.ionecho.openbtmanager.core.bluetooth.BtDeviceInfo
 import com.ionecho.openbtmanager.core.bluetooth.DeviceType
 import com.ionecho.openbtmanager.core.data.ManagedDevice
+import com.ionecho.openbtmanager.feature.reconnect.KEEP_ALIVE_CHOICES
 import com.ionecho.openbtmanager.core.data.ReconnectMode
 import com.ionecho.openbtmanager.core.data.Transport
 import com.ionecho.openbtmanager.ui.SectionHeader
-import com.ionecho.openbtmanager.ui.SwitchRow
 import com.ionecho.openbtmanager.ui.label
 import com.ionecho.openbtmanager.ui.toast
 import kotlinx.coroutines.launch
@@ -135,12 +136,28 @@ fun DeviceSettingsTab(
                 )
             }
 
-            SwitchRow(
-                title = stringResource(R.string.keep_alive),
-                note = stringResource(R.string.keep_alive_note),
-                checked = shown.keepAlive,
+            val keepSlider = remember(shown.keepAlive) {
+                val index = KEEP_ALIVE_CHOICES.indexOf(shown.keepAlive).coerceAtLeast(0)
+                SliderState(index.toFloat(), KEEP_ALIVE_CHOICES.size - 2, 0f..(KEEP_ALIVE_CHOICES.size - 1).toFloat())
+            }
+            val keepMin = KEEP_ALIVE_CHOICES[keepSlider.value.roundToInt()]
+            SectionHeader(
+                if (keepMin == 0) stringResource(R.string.keep_alive_off) else stringResource(R.string.keep_alive_every, keepMin),
+            )
+            Text(
+                stringResource(R.string.keep_alive_note),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Slider(
+                state = keepSlider,
+                onValueChange = { keepSlider.value = it },
+                onValueChangeFinished = {
+                    val value = KEEP_ALIVE_CHOICES[keepSlider.value.roundToInt()]
+                    update("keep_alive", if (value == 0) "off" else "$value min") { it.copy(keepAlive = value) }
+                },
                 enabled = isManaged,
-                onCheckedChange = { on -> update("keep_alive", if (on) "on" else "off") { it.copy(keepAlive = on) } },
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
 
             val slider = remember(shown.batteryAlertPct) {

@@ -96,4 +96,4 @@ class ReconnectCoordinator(private val context: Context, private val container: 
 fun isWatched(device: ManagedDevice): Boolean = device.managed && device.reconnectMode != ReconnectMode.OFF
 
 /** A device that needs the keeper service: watched, or managed with keep-alive on. */
-fun needsKeeper(device: ManagedDevice): Boolean = isWatched(device) || (device.managed && device.keepAlive)
+fun needsKeeper(device: ManagedDevice): Boolean = isWatched(device) || (device.managed && device.keepAlive > 0)

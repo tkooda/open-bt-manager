@@ -72,6 +72,8 @@
     <string name="needs_shizuku">Needs Shizuku</string>
     <string name="no_store">No app store found</string>
     <string name="keep_alive">Keep-alive</string>
+    <string name="keep_alive_off">Keep-alive Off</string>
+    <string name="keep_alive_every">Keep-alive every %1$d min</string>
     <string name="keep_alive_note">Keeps the link from going idle. Uses more battery on both devices.</string>
     <string name="battery_alert">Battery alert at %1$d%%</string>
     <string name="battery_alert_off">Battery alert Off</string>
