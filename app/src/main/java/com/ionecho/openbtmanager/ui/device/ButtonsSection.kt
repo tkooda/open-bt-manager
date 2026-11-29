@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
@@ -118,7 +120,7 @@ fun ButtonsSection(container: AppContainer, address: String, enabled: Boolean, o
         AlertDialog(
             onDismissRequest = { disclosure = false },
             title = { Text(stringResource(R.string.remap_service)) },
-            text = { Text(stringResource(R.string.remap_disclosure)) },
+            text = { Text(stringResource(R.string.remap_disclosure), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 TextButton(onClick = {
                     disclosure = false
