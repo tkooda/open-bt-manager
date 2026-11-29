@@ -39,6 +39,7 @@ import com.ionecho.openbtmanager.feature.reconnect.KEEP_ALIVE_CHOICES
 import com.ionecho.openbtmanager.core.data.ReconnectMode
 import com.ionecho.openbtmanager.core.data.Transport
 import com.ionecho.openbtmanager.ui.SectionHeader
+import com.ionecho.openbtmanager.ui.SwitchRow
 import com.ionecho.openbtmanager.ui.label
 import com.ionecho.openbtmanager.ui.toast
 import kotlinx.coroutines.launch
@@ -136,29 +137,41 @@ fun DeviceSettingsTab(
                 )
             }
 
-            val keepSlider = remember(shown.keepAlive) {
-                val index = KEEP_ALIVE_CHOICES.indexOf(shown.keepAlive).coerceAtLeast(0)
-                SliderState(index.toFloat(), KEEP_ALIVE_CHOICES.size - 2, 0f..(KEEP_ALIVE_CHOICES.size - 1).toFloat())
+            if (shown.transport == Transport.CLASSIC) {
+                SwitchRow(
+                    title = stringResource(R.string.keep_alive),
+                    note = stringResource(R.string.keep_alive_note),
+                    checked = shown.keepAlive > 0,
+                    onCheckedChange = { on ->
+                        update("keep_alive", if (on) "on" else "off") { it.copy(keepAlive = if (on) KEEP_ALIVE_CHOICES[1] else 0) }
+                    },
+                    enabled = isManaged,
+                )
+            } else {
+                val keepSlider = remember(shown.keepAlive) {
+                    val index = KEEP_ALIVE_CHOICES.indexOf(shown.keepAlive).coerceAtLeast(0)
+                    SliderState(index.toFloat(), KEEP_ALIVE_CHOICES.size - 2, 0f..(KEEP_ALIVE_CHOICES.size - 1).toFloat())
+                }
+                val keepMin = KEEP_ALIVE_CHOICES[keepSlider.value.roundToInt()]
+                SectionHeader(
+                    if (keepMin == 0) stringResource(R.string.keep_alive_off) else stringResource(R.string.keep_alive_every, keepMin),
+                )
+                Text(
+                    stringResource(R.string.keep_alive_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                Slider(
+                    state = keepSlider,
+                    onValueChange = { keepSlider.value = it },
+                    onValueChangeFinished = {
+                        val value = KEEP_ALIVE_CHOICES[keepSlider.value.roundToInt()]
+                        update("keep_alive", if (value == 0) "off" else "$value min") { it.copy(keepAlive = value) }
+                    },
+                    enabled = isManaged,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
-            val keepMin = KEEP_ALIVE_CHOICES[keepSlider.value.roundToInt()]
-            SectionHeader(
-                if (keepMin == 0) stringResource(R.string.keep_alive_off) else stringResource(R.string.keep_alive_every, keepMin),
-            )
-            Text(
-                stringResource(R.string.keep_alive_note),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Slider(
-                state = keepSlider,
-                onValueChange = { keepSlider.value = it },
-                onValueChangeFinished = {
-                    val value = KEEP_ALIVE_CHOICES[keepSlider.value.roundToInt()]
-                    update("keep_alive", if (value == 0) "off" else "$value min") { it.copy(keepAlive = value) }
-                },
-                enabled = isManaged,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
 
             val slider = remember(shown.batteryAlertPct) {
                 SliderState(shown.batteryAlertPct.toFloat(), 19, 0f..100f)
