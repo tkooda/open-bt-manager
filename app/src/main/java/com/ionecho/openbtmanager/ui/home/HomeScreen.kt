@@ -73,10 +73,18 @@ fun deviceSections(
 ): Pair<List<DeviceRowData>, List<DeviceRowData>> {
     val byAddress = bonded.associateBy { it.address }
     val managedRows = managed.filter { it.managed }
-        .map { DeviceRowData(it.address, byAddress[it.address]?.label() ?: it.displayName) }
+        .map { DeviceRowData(it.address, byAddress[it.address]?.let(::aliasAndName) ?: it.displayName) }
     val managedSet = managedRows.map { it.address }.toSet()
-    val others = bonded.filter { it.address !in managedSet }.map { DeviceRowData(it.address, it.label()) }
-    return managedRows to others
+    val others = bonded.filter { it.address !in managedSet }.map { DeviceRowData(it.address, aliasAndName(it)) }
+    return managedRows.sortedBy { it.name?.lowercase() ?: "" } to
+        others.sortedBy { it.name?.lowercase() ?: "" }
+}
+
+/** "Alias (Name)", or just one string when the alias is empty or equals the name. */
+fun aliasAndName(info: BtDeviceInfo): String? {
+    val alias = info.alias?.takeIf { it.isNotEmpty() }
+    val name = info.name?.takeIf { it.isNotEmpty() }
+    return if (alias != null && name != null && alias != name) "$alias ($name)" else alias ?: name
 }
 
 /** True when the filter is blank or is a case-insensitive part of the row name or address. */

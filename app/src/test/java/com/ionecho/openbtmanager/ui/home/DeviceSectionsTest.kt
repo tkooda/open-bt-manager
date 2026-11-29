@@ -22,8 +22,35 @@ class DeviceSectionsTest {
                 ManagedDevice("D", "Gone", Transport.CLASSIC),
             ),
         )
-        assertEquals(listOf(DeviceRowData("A", "My pad"), DeviceRowData("D", "Gone")), managed)
-        assertEquals(listOf(DeviceRowData("B", "Mouse"), DeviceRowData("C", null)), others)
+        assertEquals(listOf(DeviceRowData("D", "Gone"), DeviceRowData("A", "My pad (Pad)")), managed)
+        assertEquals(listOf(DeviceRowData("C", null), DeviceRowData("B", "Mouse")), others)
+    }
+
+    @Test
+    fun displayStringShowsAliasAndName() {
+        assertEquals("Mine (Pad)", aliasAndName(bonded("A", "Pad", alias = "Mine")))
+        assertEquals("Pad", aliasAndName(bonded("A", "Pad", alias = "Pad")))
+        assertEquals("Pad", aliasAndName(bonded("A", "Pad", alias = "")))
+        assertEquals("Pad", aliasAndName(bonded("A", "Pad")))
+        assertEquals("Mine", aliasAndName(bonded("A", null, alias = "Mine")))
+        assertEquals(null, aliasAndName(bonded("A", null)))
+    }
+
+    @Test
+    fun sectionsSortByDisplayStringIgnoringCase() {
+        val (managed, others) = deviceSections(
+            bonded = listOf(
+                bonded("A", "zeta"), bonded("B", "Alpha"), bonded("C", "Pad", alias = "beta"),
+                bonded("D", "m1"), bonded("E", "M0"),
+            ),
+            managed = listOf(
+                ManagedDevice("D", "m1", Transport.LE),
+                ManagedDevice("E", "M0", Transport.LE),
+                ManagedDevice("F", "Apple", Transport.LE),
+            ),
+        )
+        assertEquals(listOf("Apple", "M0", "m1"), managed.map { it.name })
+        assertEquals(listOf("Alpha", "beta (Pad)", "zeta"), others.map { it.name })
     }
 
     @Test
