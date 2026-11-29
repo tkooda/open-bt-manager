@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -39,6 +41,7 @@ import com.ionecho.openbtmanager.BuildConfig
 import com.ionecho.openbtmanager.R
 import com.ionecho.openbtmanager.core.data.GlobalSettings
 import com.ionecho.openbtmanager.feature.diagnostics.logFileName
+import com.ionecho.openbtmanager.feature.reconnect.ReconnectNotifier
 import com.ionecho.openbtmanager.privileged.BackendState
 import com.ionecho.openbtmanager.privileged.Capability
 import com.ionecho.openbtmanager.privileged.PrivResult
@@ -89,6 +92,26 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
                 },
             )
 
+            SwitchRow(
+                title = stringResource(R.string.settings_keep_running),
+                note = stringResource(R.string.settings_keep_running_note),
+                checked = settings.keepRunning,
+                onCheckedChange = {
+                    container.eventLogger.log("settings", "keep_running", if (it) "on" else "off")
+                    scope.launch { container.settings.setKeepRunning(it) }
+                },
+            )
+            val context = LocalContext.current
+            Text(
+                stringResource(R.string.settings_keep_running_notification_note),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            TextButton(
+                onClick = { openKeeperNotificationSettings(context) },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) { Text(stringResource(R.string.settings_keep_running_open)) }
+
             SectionHeader(stringResource(R.string.settings_privileges))
             PrivilegesSection(container)
 
@@ -98,6 +121,18 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
             ListItem { SelectionContainer { Text(stringResource(R.string.about_source)) } }
             ListItem { Text(stringResource(R.string.about_privacy)) }
         }
+    }
+}
+
+/** Opens the system settings page of the keeper notification channel. */
+private fun openKeeperNotificationSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        .putExtra(Settings.EXTRA_CHANNEL_ID, ReconnectNotifier.CHANNEL_STATUS)
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        context.toast(R.string.no_settings)
     }
 }
 

@@ -9,9 +9,12 @@ import com.ionecho.openbtmanager.core.data.ManagedDevice
 import com.ionecho.openbtmanager.core.data.ReconnectMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -31,7 +34,9 @@ class ReconnectCoordinator(private val context: Context, private val container: 
         }
         var previous = emptyMap<String, ManagedDevice>()
         var keeperNeeded = false
-        dao.observeAll().collect { all ->
+        combine(dao.observeAll(), container.settingsState.map { it.keepRunning }.distinctUntilChanged()) { all, keepRunning ->
+            all to keepRunning
+        }.collect { (all, keepRunning) ->
             val watched = all.filter(::isWatched).associateBy { it.address }
             for ((address, old) in previous - watched.keys) {
                 val now = all.firstOrNull { it.address == address }
@@ -42,11 +47,11 @@ class ReconnectCoordinator(private val context: Context, private val container: 
                 if (presence.isAssociated(address)) presence.startObserving(device)
             }
             val kept = all.count(::needsKeeper)
-            if (kept > 0 && !keeperNeeded) {
+            if (shouldStartKeeper(keepRunning, kept, keeperNeeded)) {
                 container.reconnectLog("keeper", "$kept device(s) need the keeper (reconnect or keep-alive)", null)
                 DeviceKeeperService.start(context, container, kept)
             }
-            keeperNeeded = kept > 0
+            keeperNeeded = keepRunning && kept > 0
             previous = watched
         }
     }
@@ -97,3 +102,7 @@ fun isWatched(device: ManagedDevice): Boolean = device.managed && device.reconne
 
 /** A device that needs the keeper service: watched, or managed with keep-alive on. */
 fun needsKeeper(device: ManagedDevice): Boolean = isWatched(device) || (device.managed && device.keepAlive > 0)
+
+/** True when the keeper service should be started: allowed, needed, and not already requested. */
+internal fun shouldStartKeeper(keepRunning: Boolean, needed: Int, alreadyRequested: Boolean): Boolean =
+    keepRunning && needed > 0 && !alreadyRequested

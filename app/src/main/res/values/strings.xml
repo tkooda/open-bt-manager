@@ -117,6 +117,10 @@
     <string name="settings_reconnect">Reconnect</string>
     <string name="settings_scan_fallback">Scan fallback</string>
     <string name="settings_scan_fallback_note">Scans for managed devices when presence events do not arrive. Uses more battery.</string>
+    <string name="settings_keep_running">Keep running in background</string>
+    <string name="settings_keep_running_note">When Off, keep-alive and background reconnect and battery updates only work while the app is running.</string>
+    <string name="settings_keep_running_notification_note">You can hide the notification in Android system settings. The app keeps running the same way.</string>
+    <string name="settings_keep_running_open">Open notification settings</string>
     <string name="settings_privileges">Privileges</string>
     <string name="shizuku_not_installed">Shizuku: not installed</string>
     <string name="shizuku_not_running">Shizuku: not running</string>

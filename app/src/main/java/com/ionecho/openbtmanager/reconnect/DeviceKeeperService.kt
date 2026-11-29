@@ -70,12 +70,14 @@ class DeviceKeeperService : Service() {
     }
 
     private suspend fun watch() {
-        container.database.managedDeviceDao().observeAll()
-            .map { all -> all.count(::needsKeeper) }
+        combine(
+            container.database.managedDeviceDao().observeAll().map { all -> all.count(::needsKeeper) },
+            container.settingsState.map { it.keepRunning },
+        ) { count, keepRunning -> if (keepRunning) count else 0 }
             .distinctUntilChanged()
             .collect { count ->
                 if (count == 0) {
-                    container.reconnectLog("keeper", "no watched or keep-alive devices; stopping", null)
+                    container.reconnectLog("keeper", "no watched or keep-alive devices, or keep running is off; stopping", null)
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 } else {
@@ -135,6 +137,10 @@ class DeviceKeeperService : Service() {
 
         /** Starts the service; logs instead of failing when the system refuses a background start. */
         fun start(context: Context, container: AppContainer, count: Int) {
+            if (!container.settingsState.value.keepRunning) {
+                container.reconnectLog("keeper", "start skipped: keep running in background is off", null)
+                return
+            }
             try {
                 context.startForegroundService(Intent(context, DeviceKeeperService::class.java).putExtra(EXTRA_COUNT, count))
             } catch (e: IllegalStateException) {
