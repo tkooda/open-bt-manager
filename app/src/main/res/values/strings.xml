@@ -111,6 +111,9 @@
     <string name="save_log">Save log</string>
     <string name="log_saved">Log saved</string>
     <string name="log_save_failed">Could not save log</string>
+    <string name="copy_log">Copy log</string>
+    <string name="log_copied">Log copied</string>
+    <string name="log_copy_failed">Could not copy log</string>
 
     <string name="settings_notifications">Notifications</string>
     <string name="settings_notifications_enabled">Show notifications</string>

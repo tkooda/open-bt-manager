@@ -1,5 +1,7 @@
 package com.ionecho.openbtmanager.ui.log
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -91,6 +93,15 @@ fun LogView(container: AppContainer, events: Flow<List<EventEntry>>, modifier: M
                 Icon(painterResource(R.drawable.ic_clear_all), contentDescription = stringResource(R.string.clear_log))
             }
             IconButton(onClick = {
+                val ok = runCatching {
+                    context.getSystemService(ClipboardManager::class.java)
+                        .setPrimaryClip(ClipData.newPlainText("log", logExportText(shown.map { it.text })))
+                }.isSuccess
+                context.toast(if (ok) R.string.log_copied else R.string.log_copy_failed)
+            }) {
+                Icon(painterResource(R.drawable.ic_copy), contentDescription = stringResource(R.string.copy_log))
+            }
+            IconButton(onClick = {
                 pendingSave = shown.map { it.text }
                 saver.launch(logFileName(System.currentTimeMillis()))
             }) {
@@ -141,8 +152,10 @@ private fun colorize(text: String, error: Color, success: Color, warn: Color): A
         }
     }
 
+private fun logExportText(lines: List<String>): String = lines.joinToString("") { "$it\n" }
+
 private suspend fun save(context: Context, container: AppContainer, uri: Uri, lines: List<String>) {
-    val text = lines.joinToString("") { "$it\n" }
+    val text = logExportText(lines)
     val result = withContext(Dispatchers.IO) {
         runCatching {
             val out = context.contentResolver.openOutputStream(uri) ?: error("no output stream")
