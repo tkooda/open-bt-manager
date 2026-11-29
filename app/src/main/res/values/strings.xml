@@ -129,7 +129,9 @@
     <string name="shizuku_install">Install</string>
     <string name="shizuku_start">Start</string>
     <string name="shizuku_grant">Grant</string>
-    <string name="privileges_tier">Tier %1$d</string>
+    <string name="privileges_access_standard">Access method: Standard</string>
+    <string name="privileges_access_shizuku">Access method: Shizuku</string>
+    <string name="privileges_access_root">Access method: Root (via Shizuku)</string>
     <string name="probe_none">not probed</string>
     <string name="probe_works">works</string>
     <string name="probe_inactive">works when ready</string>

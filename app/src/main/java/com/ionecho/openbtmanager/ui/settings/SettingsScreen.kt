@@ -164,7 +164,12 @@ fun PrivilegesSection(container: AppContainer) {
             }
         },
     )
-    ListItem(headlineContent = { Text(stringResource(R.string.privileges_tier, caps.tier)) })
+    val accessMethod = when (caps.tier) {
+        0 -> R.string.privileges_access_standard
+        1 -> R.string.privileges_access_shizuku
+        else -> R.string.privileges_access_root
+    }
+    ListItem(headlineContent = { Text(stringResource(accessMethod)) })
     for (capability in Capability.entries) {
         val probed = caps.results[capability]
         val result = when {
