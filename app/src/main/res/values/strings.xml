@@ -5,10 +5,10 @@
     <string name="settings">Settings</string>
     <string name="back">Back</string>
     <string name="tab_devices">Devices</string>
-    <string name="tab_device_logs">Device Logs</string>
+    <string name="tab_device_logs">All devices log</string>
     <string name="tab_info">Info</string>
     <string name="tab_settings">Settings</string>
-    <string name="tab_log">Log</string>
+    <string name="tab_log">Device log</string>
 
     <string name="banner_bt_off">Bluetooth is off.</string>
     <string name="banner_bt_on">Turn on</string>
