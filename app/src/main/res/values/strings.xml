@@ -122,6 +122,7 @@
     <string name="settings_keep_running_notification_note">You can hide the notification in Android system settings. The app keeps running the same way.</string>
     <string name="settings_keep_running_open">Open notification settings</string>
     <string name="settings_privileges">Privileges</string>
+    <string name="wireless_debugging_banner">Wireless debugging is on. Shizuku keeps running after it is turned off, so you can turn it off. Tap to open the setting.</string>
     <string name="shizuku_not_installed">Shizuku: not installed</string>
     <string name="shizuku_not_running">Shizuku: not running</string>
     <string name="shizuku_no_permission">Shizuku: permission not granted</string>

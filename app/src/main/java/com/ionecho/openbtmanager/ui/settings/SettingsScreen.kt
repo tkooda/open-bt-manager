@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -136,14 +140,32 @@ private fun openKeeperNotificationSettings(context: Context) {
     }
 }
 
+/** Opens the Wireless debugging toggle in Developer options, or plain Developer options if that fails. */
+private fun openWirelessDebuggingSettings(context: Context) {
+    try {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                .putExtra(":settings:fragment_args_key", "toggle_adb_wireless"),
+        )
+    } catch (_: RuntimeException) {
+        try {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            context.toast(R.string.no_settings)
+        }
+    }
+}
+
 /** Shizuku status with an action, tier, per-capability probe results, Re-probe and Bluetooth dump. */
 @Composable
 fun PrivilegesSection(container: AppContainer) {
     val context = LocalContext.current
     val state by container.privileged.state.collectAsState()
     val caps by container.capabilities.capabilities.collectAsState()
+    var wirelessDebugging by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         container.privileged.refresh()
+        wirelessDebugging = Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
         onPauseOrDispose { }
     }
     val dumpSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -155,6 +177,12 @@ fun PrivilegesSection(container: AppContainer) {
         BackendState.NotRunning -> stringResource(R.string.shizuku_not_running) to R.string.shizuku_start
         BackendState.NoPermission -> stringResource(R.string.shizuku_no_permission) to R.string.shizuku_grant
         is BackendState.Ready -> stringResource(R.string.shizuku_ready, s.uid) to null
+    }
+    if (wirelessDebugging && state is BackendState.Ready) {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.wireless_debugging_banner)) },
+            modifier = Modifier.clickable { openWirelessDebuggingSettings(context) },
+        )
     }
     ListItem(
         headlineContent = { Text(status) },
