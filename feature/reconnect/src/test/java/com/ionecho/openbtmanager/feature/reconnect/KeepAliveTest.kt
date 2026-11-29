@@ -120,7 +120,7 @@ class KeepAliveTest {
         val chooser = StrategyChooser(gatt, notify, privileged) { true }
         val classic = device(transport = Transport.CLASSIC)
         assertSame(privileged, chooser.choose(classic, Trigger.ACL_DISCONNECTED, false).strategy)
-        assertNull(chooser.choose(classic.copy(keepAlive = 0), Trigger.ACL_DISCONNECTED, false).strategy)
+        assertSame(notify, chooser.choose(classic.copy(keepAlive = 0), Trigger.ACL_DISCONNECTED, false).strategy)
         assertNull(chooser.choose(classic, Trigger.BOOT, false).strategy)
     }
 

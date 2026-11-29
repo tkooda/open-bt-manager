@@ -55,6 +55,12 @@ class StrategyChooserTest {
     }
 
     @Test
+    fun classicNotifyModeNotifiesOnDrop() {
+        assertSame(notify, chooser.choose(device(ReconnectMode.NOTIFY), Trigger.ACL_DISCONNECTED, false).strategy)
+        assertNull(chooser.choose(device(ReconnectMode.NOTIFY, Transport.LE), Trigger.ACL_DISCONNECTED, false).strategy)
+    }
+
+    @Test
     fun missingCapabilityFallsBackToTier0() {
         bond(HID)
         ready(Capability.CONNECT_A2DP)

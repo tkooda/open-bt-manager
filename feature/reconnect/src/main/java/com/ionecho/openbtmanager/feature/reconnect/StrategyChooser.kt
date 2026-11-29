@@ -40,6 +40,8 @@ class StrategyChooser(
                 Choice(gatt, "${device.transport} device in AUTO mode: GATT autoConnect over LE (Tier 0)")
             trigger == Trigger.USER_CONNECT && interactive ->
                 Choice(notify, "classic device, user connect at Tier 0: open system Bluetooth settings")
+            !le && trigger == Trigger.ACL_DISCONNECTED && device.reconnectMode == ReconnectMode.NOTIFY ->
+                Choice(notify, "classic device in NOTIFY mode dropped: tap-to-connect notification")
             trigger != Trigger.PRESENCE_APPEARED && trigger != Trigger.USER_CONNECT ->
                 Choice(null, "${device.transport} device in ${device.reconnectMode} mode at Tier 0: waiting for presence")
             le ->
