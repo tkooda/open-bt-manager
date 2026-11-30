@@ -75,7 +75,9 @@
     <string name="keep_alive">Keep-alive</string>
     <string name="keep_alive_off">Keep-alive Off</string>
     <string name="keep_alive_every">Keep-alive every %1$d min</string>
-    <string name="keep_alive_note">Keeps the link from going idle. Uses more battery on both devices.</string>
+    <string name="keep_alive_note_classic">Reconnects after every drop. Uses more battery on the device and the phone.</string>
+    <string name="keep_alive_note_ble_every">Reconnects after drops and pings every %1$d min. Uses more battery on the device and the phone.</string>
+    <string name="keep_alive_note_ble_off">Reconnects after drops and pings the device. Uses more battery on the device and the phone.</string>
     <string name="keep_alive_measured">Measured: the Bluetooth link often drops about %1$d s after it connects.</string>
     <string name="battery_alert">Battery alert at %1$d%%</string>
     <string name="battery_alert_off">Battery alert Off</string>

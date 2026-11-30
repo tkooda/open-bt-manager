@@ -151,7 +151,7 @@ fun DeviceSettingsTab(
             if (shown.transport == Transport.CLASSIC) {
                 SwitchRow(
                     title = stringResource(R.string.keep_alive),
-                    note = stringResource(R.string.keep_alive_note),
+                    note = stringResource(R.string.keep_alive_note_classic),
                     checked = shown.keepAlive > 0,
                     onCheckedChange = { on ->
                         update("keep_alive", if (on) "on" else "off") { it.copy(keepAlive = if (on) KEEP_ALIVE_CHOICES[1] else 0) }
@@ -168,7 +168,11 @@ fun DeviceSettingsTab(
                     if (keepMin == 0) stringResource(R.string.keep_alive_off) else stringResource(R.string.keep_alive_every, keepMin),
                 )
                 Text(
-                    stringResource(R.string.keep_alive_note),
+                    if (keepMin == 0) {
+                        stringResource(R.string.keep_alive_note_ble_off)
+                    } else {
+                        stringResource(R.string.keep_alive_note_ble_every, keepMin)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
