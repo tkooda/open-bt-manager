@@ -93,19 +93,6 @@ class HintsTest {
         assertTrue(ids(input(events = listOf(none, ok))).isEmpty())
     }
 
-    @Test
-    fun idleDropsSuggestKeepAlive() {
-        val events = (0 until 3).flatMap { i ->
-            val start = i * 1_000_000L
-            listOf(ev(start, "acl_connected", category = "bluetooth"), ev(start + 120_000, "acl_disconnected", category = "bluetooth"))
-        }
-        val hint = hints(input(events = events)).single()
-        assertEquals(HINT_IDLE_DROP, hint.id)
-        assertEquals("Disconnects after about 120 s idle. Try turning on keep-alive.", hint.text)
-        assertTrue(ids(input(managed = device(Transport.LE, keepAlive = 5), events = events)).isEmpty())
-        assertTrue(ids(input(managed = null, events = events)).isEmpty())
-    }
-
     private companion object {
         const val ADDR = "AA:BB:CC:DD:EE:04"
         const val NOW = 10_000_000L

@@ -49,11 +49,6 @@ fun hints(input: HintInput): List<Hint> = buildList {
     if (input.events.lastOrNull { it.type == GATT_BATTERY }?.detail?.contains(BATTERY_UNAVAILABLE) == true) {
         add(Hint(HINT_NO_BATTERY, "This device does not send battery updates over BLE."))
     }
-    if (m != null && m.keepAlive == 0) {
-        idleDropMs(input.events)?.let { ms ->
-            add(Hint(HINT_IDLE_DROP, "Disconnects after about ${(ms + 500) / 1000} s idle. Try turning on keep-alive."))
-        }
-    }
 }
 
 /** A GATT connect older than [INPUT_GRACE_MS] and never an input device. */
@@ -88,7 +83,6 @@ const val HINT_PROBABLY_CLASSIC = "hint_probably_classic"
 const val HINT_MOTION_ROOT = "hint_motion_needs_root"
 const val HINT_ACCESSIBILITY = "hint_accessibility_off"
 const val HINT_NO_BATTERY = "hint_no_battery_updates"
-const val HINT_IDLE_DROP = "hint_idle_drop"
 
 /** Event log category for hints. */
 const val HINT_CATEGORY = "hint"

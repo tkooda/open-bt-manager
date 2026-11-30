@@ -23,6 +23,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -38,6 +40,7 @@ import com.ionecho.openbtmanager.core.data.ManagedDevice
 import com.ionecho.openbtmanager.feature.reconnect.KEEP_ALIVE_CHOICES
 import com.ionecho.openbtmanager.core.data.ReconnectMode
 import com.ionecho.openbtmanager.core.data.Transport
+import com.ionecho.openbtmanager.feature.diagnostics.idleDropMs
 import com.ionecho.openbtmanager.ui.SectionHeader
 import com.ionecho.openbtmanager.ui.SwitchRow
 import com.ionecho.openbtmanager.ui.label
@@ -68,6 +71,9 @@ fun DeviceSettingsTab(
     val scope = container.appScope
     val isManaged = managed?.managed == true
     val shown = managed ?: ManagedDevice(address, displayName = "", transport = Transport.CLASSIC)
+    val eventsFlow = remember(address) { container.database.eventDao().observeForDevice(address) }
+    val events by eventsFlow.collectAsState(emptyList())
+    val dropMs = remember(events) { idleDropMs(events) }
 
     fun update(type: String, detail: String, change: (ManagedDevice) -> ManagedDevice) {
         val current = managed ?: return
@@ -174,6 +180,13 @@ fun DeviceSettingsTab(
                         update("keep_alive", if (value == 0) "off" else "$value min") { it.copy(keepAlive = value) }
                     },
                     enabled = isManaged,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            if (dropMs != null) {
+                Text(
+                    stringResource(R.string.keep_alive_measured, ((dropMs + 500) / 1000).toInt()),
+                    style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }

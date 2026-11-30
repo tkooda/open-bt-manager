@@ -76,6 +76,7 @@
     <string name="keep_alive_off">Keep-alive Off</string>
     <string name="keep_alive_every">Keep-alive every %1$d min</string>
     <string name="keep_alive_note">Keeps the link from going idle. Uses more battery on both devices.</string>
+    <string name="keep_alive_measured">Measured: the Bluetooth link often drops about %1$d s after it connects.</string>
     <string name="battery_alert">Battery alert at %1$d%%</string>
     <string name="battery_alert_off">Battery alert Off</string>
 
