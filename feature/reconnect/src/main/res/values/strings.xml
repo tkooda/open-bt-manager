@@ -11,8 +11,8 @@
         <item quantity="other">Watching %1$d devices</item>
     </plurals>
     <string name="action_reconnect_all">Reconnect all</string>
-    <string name="nearby_title">%1$s is nearby. Tap to connect</string>
+    <string name="nearby_title">\"%1$s\" is nearby. Tap to connect</string>
     <string name="nearby_text">Opens Bluetooth settings.</string>
-    <string name="failure_title">Could not reconnect %1$s</string>
+    <string name="failure_title">Could not reconnect \"%1$s\"</string>
     <string name="failure_text">Tap to see the device log.</string>
 </resources>
